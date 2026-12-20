@@ -22,6 +22,7 @@ html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 C
 #xr{display:flex;gap:8px;flex-wrap:wrap}
 #xr button{font:700 16px Cairo,Tahoma,sans-serif;min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#1f9d6b;color:#fff;cursor:pointer}
 #xr button.ar{background:#2b6cb0}
+#xr button.snd{background:#3b4b57;min-width:52px;padding:8px 12px}
 #xr button:disabled{background:#4a5560;color:#c9d1d6;cursor:not-allowed}
 #xr button:focus-visible{outline:3px solid #f6ad1b;outline-offset:2px}
 #msg{position:fixed;bottom:12px;right:12px;left:12px;text-align:center;font-size:14px;color:#c9d6de;pointer-events:none}
@@ -34,7 +35,7 @@ html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 C
 <canvas id="c"></canvas>
 <div id="hud">
   <div id="brand"><h1>مختبر الفيزياء الافتراضي · الصف التاسع</h1><p>أربع محطات من كتاب الطالب. على النظارة: اضغط «ادخل الواقع الافتراضي». على الحاسوب: اسحب للتدوير وانقر على الأزرار.</p></div>
-  <div id="xr"><button id="bvr" disabled>ادخل الواقع الافتراضي</button><button id="bar" class="ar" disabled>الواقع المختلط</button></div>
+  <div id="xr"><button id="bvr" disabled>ادخل الواقع الافتراضي</button><button id="bar" class="ar" disabled>الواقع المختلط</button><button id="bsnd" class="snd" aria-label="كتم الأصوات" title="كتم الأصوات / تشغيلها">🔊</button></div>
 </div>
 <div id="msg"><span id="msgt">وجّه الشعاع نحو أي زر واضغط الزناد، أو اقرص بالإبهام والسبابة عند تتبع اليدين.</span></div>
 
@@ -46,6 +47,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+import { sfx } from '../sfx.js';
 
 const FONT = "Cairo, 'Noto Sans Arabic', Tahoma, sans-serif";
 try { await Promise.race([Promise.all([document.fonts.load(`700 40px Cairo`, 'عربي'), document.fonts.load(`400 40px Cairo`, 'عربي')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
@@ -157,19 +159,13 @@ function button(label, w, h, onSelect, o = {}) {
   return clickable(m, onSelect);
 }
 
-// صوت بسيط
-let actx;
-function beep(f = 660, d = 0.08, type = 'sine', vol = 0.08) {
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = type; o.frequency.value = f; g.gain.value = vol;
-    o.connect(g).connect(actx.destination); o.start();
-    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.stop(actx.currentTime + d + 0.02);
-  } catch (e) {}
-}
-const good = () => { beep(660, .09); setTimeout(() => beep(880, .12), 90); };
-const bad = () => beep(180, .2, 'square', .05);
+// ---------- الأصوات (sfx.js): مُركّبة دون ملفات، ومجسّمة داخل النظارة ----------
+sfx.attach(renderer);
+const snd = (name, ...a) => sfx.play(name, ...a);
+const beep = (f, d, type, vol) => snd('tone', f, d, type, vol);
+const wp = o => o.getWorldPosition(new THREE.Vector3());
+const good = p => { snd('success', p); sfx.haptic(.6, 60); };
+const bad = p => { snd('error', p); sfx.haptic(.9, 90); };
 
 // حركات بسيطة
 const tweens = [];
@@ -219,6 +215,7 @@ const stations = [];
 let current = null;
 
 function enterStation(st) {
+  sfx.stopAll();
   if (current) { current.group.visible = false; current.consoleG.visible = false; current.exit?.(); }
   current = st;
   navButtons.forEach(b => b.userData.set({ active: b.userData.st === st }));
@@ -321,12 +318,12 @@ makeStation({
     });
     function release() {
       if (swinging) { swinging = false; tween(.5, t => { pivot.rotation.z *= (1 - t); }); bRel.userData.set({ label: 'أطلق البندول' }); return; }
-      beep(520); bRel.userData.set({ label: 'أوقف البندول' });
+      snd('whoosh', wp(bob), .6, .08); bRel.userData.set({ label: 'أوقف البندول' });
       tween(.6, t => { pivot.rotation.z = .17 * ease(t); }, () => { swinging = true; tS = 0; A = .17; });
     }
     function toggleSW() {
-      if (!swRun) { swRun = true; swT = 0; swStart = performance.now(); lastN = 0; bSW.userData.set({ label: 'أوقف الساعة', bg: '#c0392b' }); beep(800, .05); }
-      else { swRun = false; swT = (performance.now() - swStart) / 1000; bSW.userData.set({ label: 'شغّل الساعة', bg: '#1f9d6b' }); beep(400, .05); drawSW(); }
+      if (!swRun) { swRun = true; swT = 0; swStart = performance.now(); lastN = 0; bSW.userData.set({ label: 'أوقف الساعة', bg: '#c0392b' }); snd('click'); }
+      else { swRun = false; swT = (performance.now() - swStart) / 1000; bSW.userData.set({ label: 'شغّل الساعة', bg: '#1f9d6b' }); snd('click'); drawSW(); }
     }
     function recordIt() {
       if (swRun) { bad(); setInfo('أوقف الساعة أولًا', 'أوقف ساعة الإيقاف بعد أن يُكمل البندول ١٠ ذبذبات كاملة، ثم اضغط «سجّل القراءة».', st.tag); return; }
@@ -338,17 +335,17 @@ makeStation({
       swT = 0; drawSW();
     }
     const lens = [.1, .2, .3, .4, .5];
-    const lenBtns = lens.map(v => { const b = button(`${Math.round(v * 100)} سم`, .15, .055, () => { if (swinging) release(); pivot.rotation.z = 0; setL(v); lenBtns.forEach(x => x.userData.set({ active: x === b })); beep(600); setInfo(`طول البندول ${Math.round(v * 100)} سم`, 'الطول يُقاس من نقطة التعليق إلى مركز الثقل. أطلق البندول بزاوية صغيرة ثم قِس زمن ١٠ ذبذبات.', st.tag); }, { bg: '#3b4b57' }); return b; });
+    const lenBtns = lens.map(v => { const b = button(`${Math.round(v * 100)} سم`, .15, .055, () => { if (swinging) release(); pivot.rotation.z = 0; setL(v); lenBtns.forEach(x => x.userData.set({ active: x === b })); setInfo(`طول البندول ${Math.round(v * 100)} سم`, 'الطول يُقاس من نقطة التعليق إلى مركز الثقل. أطلق البندول بزاوية صغيرة ثم قِس زمن ١٠ ذبذبات.', st.tag); }, { bg: '#3b4b57' }); return b; });
     const bRel = button('أطلق البندول', .2, .062, release, { bg: '#2b6cb0' });
     const bSW = button('شغّل الساعة', .2, .062, toggleSW, { bg: '#1f9d6b' });
     const bRec = button('سجّل القراءة', .2, .062, recordIt, { bg: '#6b46c1' });
-    const bClr = button('مسح الجدول', .2, .062, () => { data.length = 0; answered = false; drawSide(); beep(400); }, { bg: '#5a6772' });
+    const bClr = button('مسح الجدول', .2, .062, () => { data.length = 0; answered = false; drawSide(); snd('erase'); }, { bg: '#5a6772' });
     row(st.consoleG, lenBtns, .035, .15, .055, .012);
     row(st.consoleG, [bRel, bSW, bRec, bClr], -.04);
     setL(.3); lenBtns[2].userData.set({ active: true }); drawSW();
     st.update = (dt) => {
-      if (swinging) { tS += dt; const a = A * Math.exp(-tS / 150); pivot.rotation.z = a * Math.cos(2 * Math.PI * tS / per()); }
-      if (swRun) { swT = (performance.now() - swStart) / 1000; const n = swinging ? Math.floor(swT / per()) : 0; if (n > lastN) { lastN = n; beep(1200, .03, 'sine', .03); } drawSW(); }
+      if (swinging) { tS += dt; const a = A * Math.exp(-tS / 150), z0 = pivot.rotation.z; pivot.rotation.z = a * Math.cos(2 * Math.PI * tS / per()); if (z0 * pivot.rotation.z < 0) snd('swish', wp(bob), .02 + a * .25); }
+      if (swRun) { swT = (performance.now() - swStart) / 1000; const n = swinging ? Math.floor(swT / per()) : 0; if (n > lastN) { lastN = n; snd('tick', null, .05); } drawSW(); }
     };
     st.exit = () => { swinging = false; swRun = false; pivot.rotation.z = 0; bRel.userData.set({ label: 'أطلق البندول' }); bSW.userData.set({ label: 'شغّل الساعة', bg: '#1f9d6b' }); };
     st.showSide = () => { side.visible = true; drawSide(); };
@@ -403,12 +400,12 @@ makeStation({
     function placeT(s) { trolley.position.set(RL - START - s + CARD / 2, .008, 0); trolley.position.x -= CARD / 2 - .05; }
     const tAt = x => Math.sqrt(2 * x / acc);
     function release() {
-      if (running) return; running = true; done = false; tRun = 0; trace.length = 0; beep(520);
+      if (running) return; running = true; done = false; tRun = 0; trace.length = 0; snd('click', wp(trolley));
       gates.forEach(o => { o.val = null; o.draw(); o.beam.material.color.set(0xff3030); });
       setInfo('العربة تتحرك…', 'راقب مؤقتَي البوابتين: كل بوابة تقيس الزمن الذي تقطع فيه البطاقة السوداء (طولها 10 cm) شعاعها.', st.tag);
     }
     function finish() {
-      running = false; done = true;
+      running = false; done = true; sfx.stop('roll'); snd('thud', wp(trolley), .3); sfx.haptic(.7, 60);
       const [g1, g2] = gates, v1 = CARD / g1.val, v2 = CARD / g2.val;
       const t12 = (tAt(D2) + g2.val / 2) - (tAt(D1) + g1.val / 2), a = (v2 - v1) / t12;
       runs.push({ h: H, t1: g1.val, t2: g2.val, v1, v2, a }); if (runs.length > 5) runs.shift();
@@ -440,23 +437,23 @@ makeStation({
     st.update = (dt) => {
       if (!running) return;
       tRun += dt; const s = Math.min(.5 * acc * tRun * tRun, STOP);
-      placeT(s); wheels.forEach(w => w.rotation.y -= dt * 20);
+      placeT(s); wheels.forEach(w => w.rotation.y -= dt * 20); sfx.keep('roll', Math.min(1, acc * tRun / 1.6), wp(trolley));
       if (trace.length === 0 || tRun - trace[trace.length - 1][0] > .05) { trace.push([tRun, s]); drawSide(); }
       gates.forEach(o => {
         const blocked = s >= o.D && s - CARD < o.D;
         o.beam.material.color.set(blocked ? 0x552020 : 0xff3030);
-        if (o.val == null && s - CARD >= o.D) { o.val = tAt(o.D + CARD) - tAt(o.D); o.draw(); beep(900, .05); }
+        if (o.val == null && s - CARD >= o.D) { o.val = tAt(o.D + CARD) - tAt(o.D); o.draw(); snd('digital', wp(o.beam)); }
       });
       if (s >= STOP) { trace.push([tRun, s]); finish(); }
     };
-    const hBtns = [.05, .1, .15].map(h => { const b = button(`ارتفاع ${Math.round(h * 100)} سم`, .2, .055, () => { if (running) return; setH(h); hBtns.forEach(x => x.userData.set({ active: x === b })); gates.forEach(o => { o.val = null; o.draw(); }); beep(600); }, { bg: '#3b4b57' }); return b; });
+    const hBtns = [.05, .1, .15].map(h => { const b = button(`ارتفاع ${Math.round(h * 100)} سم`, .2, .055, () => { if (running) return; setH(h); hBtns.forEach(x => x.userData.set({ active: x === b })); gates.forEach(o => { o.val = null; o.draw(); }); snd('motor', true); }, { bg: '#3b4b57' }); return b; });
     const bGo = button('أفلت العربة', .2, .062, release, { bg: '#1f9d6b' });
-    const bBack = button('أرجع العربة', .2, .062, () => { if (running) return; placeT(0); gates.forEach(o => { o.val = null; o.draw(); }); trace.length = 0; drawSide(); beep(450); }, { bg: '#2b6cb0' });
-    const bClr = button('مسح الجدول', .2, .062, () => { if (running) return; runs.length = 0; answered = false; drawSide(); beep(400); }, { bg: '#5a6772' });
+    const bBack = button('أرجع العربة', .2, .062, () => { if (running) return; placeT(0); gates.forEach(o => { o.val = null; o.draw(); }); trace.length = 0; drawSide(); snd('whoosh', wp(trolley), .5, .1); }, { bg: '#2b6cb0' });
+    const bClr = button('مسح الجدول', .2, .062, () => { if (running) return; runs.length = 0; answered = false; drawSide(); snd('erase'); }, { bg: '#5a6772' });
     row(st.consoleG, hBtns, .035, .2, .055);
     row(st.consoleG, [bGo, bBack, bClr], -.04);
     setH(.1); hBtns[1].userData.set({ active: true });
-    st.exit = () => { running = false; placeT(0); };
+    st.exit = () => { running = false; sfx.stop('roll'); placeT(0); };
     st.showSide = () => { side.visible = true; drawSide(); };
   },
   enter() {
@@ -515,20 +512,20 @@ makeStation({
     function moveTo(o, p, dur, done) { const a = o.mesh.position.clone(); tween(dur, t => { const k = ease(t); o.mesh.position.lerpVectors(a, p, k); o.mesh.position.y += Math.sin(Math.PI * k) * .08; }, done); }
     function putBack(o, done) { if (o.where === 'cyl') tween(.6, t => setLevel(V0 + o.V * (1 - t))); mass = 0; drawBal(); moveTo(o, o.home, .7, () => { o.where = 'tray'; done?.(); }); }
     function select(o) {
-      if (busy) return; beep(620);
+      if (busy) return; snd('whoosh', wp(o.mesh), .6, .08);
       if (cur === o) { if (o.where === 'bal') return toCyl(); return; }
       busy = true;
-      const go = () => { cur = o; moveTo(o, new THREE.Vector3(-.48, BENCH_Y + .078, -.82), .8, () => { o.where = 'bal'; mass = o.m; drawBal(); busy = false; beep(900, .05);
+      const go = () => { cur = o; moveTo(o, new THREE.Vector3(-.48, BENCH_Y + .078, -.82), .8, () => { o.where = 'bal'; mass = o.m; drawBal(); busy = false; snd('thud', wp(o.mesh), .15); setTimeout(() => snd('digital', wp(o.mesh), 1800), 250);
         setInfo(`كتلة ${o.n} = ${o.m.toFixed(1)} g`, `سجّلنا الكتلة في الجدول. قراءة الماء في المخبار الآن ${V0} mL.\nاضغط «أنزله في المخبار» (أو انقر على الجسم مرة أخرى) لإنزاله برفق في الماء وقياس حجمه بالإزاحة.`, st.tag);
         res.set(o.n, { m: o.m }); drawSide(); }); };
       if (cur && cur !== o) { const p = cur; cur = null; putBack(p, go); } else go();
     }
     function toCyl() {
       if (busy || !cur || cur.where !== 'bal') { if (!cur) { bad(); setInfo('اختر جسمًا أولًا', 'انقر على أحد الأجسام فوق الصينية لوضعه على الميزان.', st.tag); } return; }
-      busy = true; const o = cur; mass = 0; drawBal(); beep(520);
+      busy = true; const o = cur; mass = 0; drawBal(); snd('whoosh', wp(o.mesh), .6, .08); let splashed = false;
       moveTo(o, new THREE.Vector3(0, BENCH_Y + .36, -.86), .7, () => {
         const a = o.mesh.position.clone(), b = new THREE.Vector3(0, BENCH_Y + CY0 + .022, -.86);
-        tween(1.6, t => { o.mesh.position.lerpVectors(a, b, ease(t)); const sub = Math.max(0, Math.min(1, (V0 * MLH + CY0 + .03 - (o.mesh.position.y - BENCH_Y)) / .05)); setLevel(V0 + o.V * sub); }, () => {
+        tween(1.6, t => { o.mesh.position.lerpVectors(a, b, ease(t)); const sub = Math.max(0, Math.min(1, (V0 * MLH + CY0 + .03 - (o.mesh.position.y - BENCH_Y)) / .05)); setLevel(V0 + o.V * sub); if (sub > 0 && !splashed) { splashed = true; snd('splash', wp(o.mesh), .7); } }, () => {
           setLevel(V0 + o.V); o.where = 'cyl'; busy = false; good();
           const V2 = V0 + o.V, rho = o.m / o.V; res.set(o.n, { m: o.m, V2, V: o.V, rho }); drawSide();
           setInfo(`حجم ${o.n} = ${V2} − ${V0} = ${o.V} cm³`, `ارتفع مستوى الماء من ${V0} mL إلى ${V2} mL. الحجم المُزاح يساوي حجم الجسم (1 mL = 1 cm³).\nالكثافة = الكتلة ÷ الحجم = ${o.m.toFixed(1)} ÷ ${o.V} = ${rho.toFixed(1)} g/cm³.\nاقرأ المخبار دائمًا وعينك في مستوى أسفل سطح الماء المنحني (الهلالة).`, st.tag);
@@ -555,8 +552,8 @@ makeStation({
       setInfo(ok ? 'إجابة صحيحة' : 'قارن الكثافة المقيسة بالجدول المرجعي', ok ? 'كثافة الجسم المجهول ≈ 8.9 g/cm³ وهي كثافة النحاس. الكثافة خاصية مميزة للمادة لا تعتمد على شكل الجسم أو حجمه، لذلك نستخدمها للتعرف على المواد.' : 'احسب الكثافة من الجدول: الكتلة ÷ الحجم، ثم ابحث عن أقرب قيمة في قائمة الكثافات المرجعية.', st.tag);
     });
     const bDrop = button('أنزله في المخبار', .24, .062, toCyl, { bg: '#1f9d6b' });
-    const bBack = button('أعد الجسم', .2, .062, () => { if (busy || !cur) return; busy = true; const p = cur; cur = null; putBack(p, () => { busy = false; }); beep(450); }, { bg: '#2b6cb0' });
-    const bClr = button('مسح الجدول', .2, .062, () => { if (busy) return; res.clear(); answered = false; drawSide(); beep(400); }, { bg: '#5a6772' });
+    const bBack = button('أعد الجسم', .2, .062, () => { if (busy || !cur) return; busy = true; const p = cur; cur = null; putBack(p, () => { busy = false; }); snd('whoosh', wp(p.mesh), .6, .08); }, { bg: '#2b6cb0' });
+    const bClr = button('مسح الجدول', .2, .062, () => { if (busy) return; res.clear(); answered = false; drawSide(); snd('erase'); }, { bg: '#5a6772' });
     row(st.consoleG, [bDrop, bBack, bClr], 0, .22);
     setLevel(V0); drawBal();
     st.showSide = () => { side.visible = true; drawSide(); };
@@ -615,12 +612,12 @@ makeStation({
       rods.forEach(r => r.segs.forEach((m, i) => { const T = temp(r, (i + .5) * RODL / SEG * .4 / .4, simT); const k = Math.max(0, Math.min(1, (T - 25) / 375)); tmpC.set(r.col).lerp(heat, k * .75); m.material.color.copy(tmpC); m.material.emissive.setRGB(k > .55 ? (k - .55) * 1.4 : 0, 0, 0); }));
     }
     function resetAll() {
-      running = false; done = false; simT = 0; flameO.visible = flameI.visible = false;
+      running = false; done = false; simT = 0; flameO.visible = flameI.visible = false; sfx.stop('flame');
       rods.forEach(r => r.pins.forEach(p => { p.fell = null; p.p.position.set(X0 + p.x, Y - .008, r.z); p.p.rotation.set(0, 0, 0); p.wax.visible = true; }));
       paint(); drawSide();
     }
     function start() {
-      if (running) return; if (done) resetAll(); running = true; flameO.visible = flameI.visible = true; beep(300, .3, 'sawtooth', .03);
+      if (running) return; if (done) resetAll(); running = true; flameO.visible = flameI.visible = true; snd('ignite', wp(flameO));
       setInfo('التسخين جارٍ…', 'الزمن مُسرّع. راقب الدبابيس: عندما تصل الحرارة إلى موضع الشمع ينصهر ويسقط الدبوس.\nأي قضيب تسقط دبابيسه أولًا؟', st.tag);
     }
     function drawSide() {
@@ -647,19 +644,20 @@ makeStation({
       if (!running) return;
       simT = Math.min(simT + dt * SPEED, TMAX);
       flameO.scale.set(1 + Math.random() * .1, 1 + Math.random() * .15, 1);
+      sfx.keep('flame', 1, wp(flameO));
       paint();
       rods.forEach(r => r.pins.forEach(p => {
         if (p.fell == null && simT >= p.tFall) {
-          p.fell = simT; p.wax.visible = false; beep(1000 + Math.random() * 300, .04, 'triangle', .04);
+          p.fell = simT; p.wax.visible = false; snd('plink', wp(p.p));
           const a = p.p.position.clone(); tween(.45, t => { p.p.position.set(a.x, a.y - (a.y - BENCH_Y - .005) * t * t, a.z); p.p.rotation.z = t * 1.4; });
         }
       }));
       if (simT - lastDraw > 5) { lastDraw = simT; drawSide(); }
-      if (simT >= TMAX) { running = false; done = true; flameO.visible = flameI.visible = false; good(); drawSide();
+      if (simT >= TMAX) { running = false; done = true; flameO.visible = flameI.visible = false; sfx.stop('flame'); good(); drawSide();
         setInfo('انتهى التسخين (10 دقائق)', 'رتّب المواد حسب سرعة سقوط الدبابيس من الجدول على يمينك، ثم أجب عن السؤال أسفله.', st.tag); }
     };
     const bGo = button('أشعل الموقد', .2, .062, start, { bg: '#c0392b' });
-    const bRst = button('إعادة التجربة', .2, .062, () => { resetAll(); beep(450); st.enter(); }, { bg: '#5a6772' });
+    const bRst = button('إعادة التجربة', .2, .062, () => { resetAll(); snd('erase'); st.enter(); }, { bg: '#5a6772' });
     row(st.consoleG, [bGo, bRst]);
     st.exit = () => { resetAll(); };
     st.showSide = () => { side.visible = true; drawSide(); };
@@ -675,12 +673,15 @@ makeStation({
 const navButtons = [];
 [['البندول', 0], ['قياس السرعة', 1], ['الكثافة بالإزاحة', 2], ['التوصيل الحراري', 3], ['الشاشة الرئيسية', -1]].forEach(([label, i], k) => {
   const st = stations[i] || null;
-  const b = button(label, .36, .075, () => { beep(620); enterStation(st); }, { bg: i < 0 ? '#5a6772' : '#2b6cb0' });
+  const b = button(label, .36, .075, () => { snd('whoosh', null, .5, .14); enterStation(st); }, { bg: i < 0 ? '#5a6772' : '#2b6cb0' });
   b.userData.st = st; b.position.set(0, .245 - k * .09, 0); nav.add(b); navButtons.push(b);
 });
-const hUp = button('رفع الطاولة', .17, .06, () => { world.position.y = Math.min(world.position.y + .05, .4); beep(700); }, { bg: '#3b4b57' });
-const hDn = button('خفض الطاولة', .17, .06, () => { world.position.y = Math.max(world.position.y - .05, -.4); beep(500); }, { bg: '#3b4b57' });
-hUp.position.set(.095, -.31, 0); hDn.position.set(-.095, -.31, 0); nav.add(hUp, hDn);
+const hUp = button('رفع الطاولة', .17, .06, () => { world.position.y = Math.min(world.position.y + .05, .4); snd('motor', true); }, { bg: '#3b4b57' });
+const hDn = button('خفض الطاولة', .17, .06, () => { world.position.y = Math.max(world.position.y - .05, -.4); snd('motor', false); }, { bg: '#3b4b57' });
+const bMute = button(sfx.muted ? 'الصوت: مغلق' : 'الصوت: يعمل', .36, .05, () => { sfx.toggle(); if (!sfx.muted) snd('blip'); }, { bg: '#3b4b57' });
+sfx.onChange(m => bMute.userData.set({ label: m ? 'الصوت: مغلق' : 'الصوت: يعمل', bg: m ? '#7a3b3b' : '#3b4b57' }));
+if (sfx.muted) bMute.userData.set({ bg: '#7a3b3b' });
+hUp.position.set(.095, -.27, 0); hDn.position.set(-.095, -.27, 0); bMute.position.set(0, -.335, 0); nav.add(hUp, hDn, bMute);
 
 // ---------- أذرع التحكم واليدان ----------
 const cmf = new XRControllerModelFactory(), hmf = new XRHandModelFactory();
@@ -690,7 +691,7 @@ const tmpM = new THREE.Matrix4();
 function handleSelect(origin, dir) {
   if (current?.onAnySelect?.()) return;
   const h = pick(origin, dir);
-  if (h) h.object.userData.onSelect?.();
+  if (h) { snd('tap', h.point); h.object.userData.onSelect?.(); }
 }
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
@@ -699,9 +700,9 @@ for (let i = 0; i < 2; i++) {
   line.scale.z = 2; c.add(line);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf6ad1b })); dot.visible = false; scene.add(dot);
   c.userData.line = line; c.userData.dot = dot;
-  c.addEventListener('connected', e => { c.userData.connected = true; line.visible = true; });
+  c.addEventListener('connected', e => { c.userData.connected = true; c.userData.src = e.data; line.visible = true; });
   c.addEventListener('disconnected', () => { c.userData.connected = false; dot.visible = false; });
-  c.addEventListener('select', () => { const { o, d } = rayOf(c); handleSelect(o, d); });
+  c.addEventListener('select', e => { sfx.unlock(); sfx.haptic(.5, 30, e.data); const { o, d } = rayOf(c); handleSelect(o, d); });
   scene.add(c); pointers.push(c);
   const grip = renderer.xr.getControllerGrip(i); grip.add(cmf.createControllerModel(grip)); scene.add(grip);
   const hand = renderer.xr.getHand(i); hand.add(hmf.createHandModel(hand, 'mesh')); scene.add(hand);
@@ -726,7 +727,7 @@ canvas.addEventListener('pointerup', e => {
 addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); current?.onAnySelect?.(); } });
 
 // تأثير التحويم
-let hovered = new Set();
+let hovered = new Set(), mouseHov = null;
 function updateHover() {
   const now = new Set();
   if (renderer.xr.isPresenting) {
@@ -735,10 +736,14 @@ function updateHover() {
       const { o, d } = rayOf(c); const h = pick(o, d);
       c.userData.line.scale.z = h ? h.distance : 2;
       c.userData.dot.visible = !!h; if (h) { c.userData.dot.position.copy(h.point); now.add(h.object.userData.hoverTarget); }
+      const tg = h ? h.object.userData.hoverTarget : null;
+      if (tg !== c.userData.hov) { c.userData.hov = tg; if (tg) { snd('hover', h.point); sfx.haptic(.12, 10, c.userData.src); } }
     }
   } else if (mouseIn) {
     raycaster.setFromCamera(mouse, camera); const h = pick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
     if (h) now.add(h.object.userData.hoverTarget);
+    const tg = h ? h.object.userData.hoverTarget : null;
+    if (tg !== mouseHov) { mouseHov = tg; if (tg) snd('hover'); }
     canvas.style.cursor = h ? 'pointer' : 'grab';
   }
   for (const o of hovered) if (!now.has(o)) o.scale.divideScalar(1.07);
@@ -756,6 +761,7 @@ async function startXR(mode) {
     renderer.setClearAlpha(ar ? 0 : 1);
     session.addEventListener('end', () => { scene.background = BG; room.visible = true; renderer.setClearAlpha(1); });
     await renderer.xr.setSession(session);
+    snd('welcome');
   } catch (e) { msgt.textContent = 'تعذّر بدء الجلسة: ' + (e && e.message ? e.message : e); }
 }
 if (navigator.xr) {
@@ -764,6 +770,10 @@ if (navigator.xr) {
 } else { bvr.textContent = 'افتح الصفحة في متصفح نظارة ميتا'; bar.style.display = 'none'; }
 bvr.onclick = () => startXR('immersive-vr');
 bar.onclick = () => startXR('immersive-ar');
+const bsnd = document.getElementById('bsnd');
+const showSnd = m => { bsnd.textContent = m ? '🔇' : '🔊'; bsnd.setAttribute('aria-label', m ? 'تشغيل الأصوات' : 'كتم الأصوات'); };
+showSnd(sfx.muted); sfx.onChange(showSnd);
+bsnd.onclick = () => { sfx.toggle(); if (!sfx.muted) snd('blip'); };
 
 // ---------- الحلقة ----------
 enterStation(null);
@@ -776,6 +786,7 @@ renderer.setAnimationLoop(() => {
   if (!renderer.xr.isPresenting) orbit.update();
   updateHover();
   renderer.render(scene, camera);
+  sfx.listen(camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 </script>

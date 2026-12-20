@@ -22,6 +22,7 @@ html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 C
 #xr{display:flex;gap:8px;flex-wrap:wrap}
 #xr button{font:700 16px Cairo,Tahoma,sans-serif;min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#1f9d6b;color:#fff;cursor:pointer}
 #xr button.ar{background:#2b6cb0}
+#xr button.snd{background:#3b4b57;min-width:52px;padding:8px 12px}
 #xr button:disabled{background:#4a5560;color:#c9d1d6;cursor:not-allowed}
 #xr button:focus-visible{outline:3px solid #f6ad1b;outline-offset:2px}
 #msg{position:fixed;bottom:12px;right:12px;left:12px;text-align:center;font-size:14px;color:#c9d6de;pointer-events:none}
@@ -34,7 +35,7 @@ html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 C
 <canvas id="c"></canvas>
 <div id="hud">
   <div id="brand"><h1>مختبر الكيمياء الافتراضي · الصف التاسع</h1><p>خمس محطات من كتاب الطالب. على النظارة: اضغط «ادخل الواقع الافتراضي». على الحاسوب: اسحب للتدوير وانقر على الأزرار.</p></div>
-  <div id="xr"><button id="bvr" disabled>ادخل الواقع الافتراضي</button><button id="bar" class="ar" disabled>الواقع المختلط</button></div>
+  <div id="xr"><button id="bvr" disabled>ادخل الواقع الافتراضي</button><button id="bar" class="ar" disabled>الواقع المختلط</button><button id="bsnd" class="snd" aria-label="كتم الأصوات" title="كتم الأصوات / تشغيلها">🔊</button></div>
 </div>
 <div id="msg"><span id="msgt">وجّه الشعاع نحو أي زر واضغط الزناد، أو اقرص بالإبهام والسبابة عند تتبع اليدين.</span></div>
 
@@ -46,6 +47,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+import { sfx } from '../sfx.js';
 
 const FONT = "Cairo, 'Noto Sans Arabic', Tahoma, sans-serif";
 try { await Promise.race([Promise.all([document.fonts.load(`700 40px Cairo`, 'عربي'), document.fonts.load(`400 40px Cairo`, 'عربي')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
@@ -158,19 +160,13 @@ function button(label, w, h, onSelect, o = {}) {
   return clickable(m, onSelect);
 }
 
-// صوت بسيط
-let actx;
-function beep(f = 660, d = 0.08, type = 'sine', vol = 0.08) {
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = type; o.frequency.value = f; g.gain.value = vol;
-    o.connect(g).connect(actx.destination); o.start();
-    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.stop(actx.currentTime + d + 0.02);
-  } catch (e) {}
-}
-const good = () => { beep(660, .09); setTimeout(() => beep(880, .12), 90); };
-const bad = () => beep(180, .2, 'square', .05);
+// ---------- الأصوات (sfx.js): مُركّبة دون ملفات، ومجسّمة داخل النظارة ----------
+sfx.attach(renderer);
+const snd = (name, ...a) => sfx.play(name, ...a);
+const beep = (f, d, type, vol) => snd('tone', f, d, type, vol);
+const wp = o => o.getWorldPosition(new THREE.Vector3());
+const good = p => { snd('success', p); sfx.haptic(.6, 60); };
+const bad = p => { snd('error', p); sfx.haptic(.9, 90); };
 
 // حركات بسيطة
 const tweens = [];
@@ -220,6 +216,7 @@ const stations = [];
 let current = null;
 
 function enterStation(st) {
+  sfx.stopAll();
   if (current) { current.group.visible = false; current.consoleG.visible = false; current.exit?.(); }
   current = st;
   navButtons.forEach(b => b.userData.set({ active: b.userData.st === st }));
@@ -331,13 +328,13 @@ makeStation({
     }
     function start() {
       if (running) return;
-      reset(); running = 'move'; beep(520);
+      reset(); running = 'move'; snd('whoosh', wp(SUB[0].tube), 1.1, .12); setTimeout(() => SUB.forEach(s => snd('clink', wp(s.tube), .07)), 1150);
       setInfo('نقل الأنبوبين إلى الحامل', 'صُهرت المادتان في الحمّام المائي عند 90°C. الآن نُخرج الأنبوبين ونضعهما في الحامل ونبدأ التوقيت.', st.tag);
       SUB.forEach(s => { const a = s.tube.position.clone(); tween(1.2, t => { s.tube.position.lerpVectors(a, s.rack, ease(t)); s.tube.position.y += Math.sin(t * Math.PI) * .2; }); });
       setTimeout(() => { if (running === 'move') { running = true; record(); } }, 1300);
     }
     function record() {
-      SUB.forEach(s => s.pts.push([simT, s.T + (simT ? (Math.random() - .5) * .5 : 0)])); nextRec += 1; drawGraph(); beep(900, .03, 'sine', .03);
+      SUB.forEach(s => s.pts.push([simT, s.T + (simT ? (Math.random() - .5) * .5 : 0)])); nextRec += 1; drawGraph(); snd('tick', wp(clockP), .05);
     }
     st.update = (dt, time) => {
       if (running === true) {
@@ -366,7 +363,7 @@ makeStation({
       setInfo('انتهى التسجيل', 'وصلت درجة حرارة المادتين إلى ما دون 35°C. انظر إلى منحنيي التبريد على يمينك:\nأحد المنحنيين فيه جزء أفقي واضح (درجة الحرارة ثابتة أثناء التجمّد)، والآخر ينخفض ببطء على مدى من درجات الحرارة.\nأجب عن السؤال أسفل الرسم البياني، أو انقر على أي أنبوب لتفسير ما حدث.', st.tag);
     }
     function explain(s) {
-      beep(640);
+      snd('blip');
       if (!done) { setInfo(`المادة ${s.k}`, `درجة الحرارة الآن ${fmt(s.T)}°C. ${running ? 'راقب نموذج الجسيمات فوق الأنبوب: كلما تجمّدت المادة اقتربت الجسيمات وانتظمت في مواقع ثابتة تهتز حولها.' : 'اضغط «ابدأ التبريد» أولًا.'}`, st.tag); return; }
       setInfo(`المادة ${s.k}: ${s.pure ? 'مادة نقية' : 'مخلوط'}`, `المادة ${s.k} هي ${s.real}.\n` + (s.pure ? 'ظلّت درجة الحرارة ثابتة أثناء التجمد لأن الطاقة الحرارية تتحرر عند تكوّن الروابط بين الجسيمات وانتظامها، فيعوَّض ما يُفقد من حرارة إلى الهواء.' : 'لم تثبت درجة الحرارة عند قيمة واحدة، بل انخفضت ببطء على مدى من درجات الحرارة، لأن مكونات المخلوط المختلفة تتجمّد عند درجات حرارة مختلفة.'), st.tag);
     }
@@ -455,9 +452,9 @@ makeStation({
       paper.userData.tex.needsUpdate = true;
     }
     clickable(paper, h => {
-      if (!done) { beep(500); setInfo('الورقة', running ? 'انتظر حتى يقترب المذيب من أعلى الورقة.' : 'اضغط «ابدأ» لوضع الورقة في الكأس.', st.tag); return; }
+      if (!done) { setInfo('الورقة', running ? 'انتظر حتى يقترب المذيب من أعلى الورقة.' : 'اضغط «ابدأ» لوضع الورقة في الكأس.', st.tag); return; }
       const u = h?.uv ? h.uv.x : .5; let best = 0; lanes().forEach((_, i) => { if (Math.abs(laneU(i) - u) < Math.abs(laneU(best) - u)) best = i; });
-      measured.add(best); beep(700); drawPaper(); drawTable();
+      measured.add(best); snd('blip', h?.point); drawPaper(); drawTable();
       const ln = lanes()[best], df = front - BASE;
       setInfo(`قياس ${ln.k}`, `المسافة التي قطعها المذيب = ${fmt(df)} سم.\n` + ln.comps.map(d => `بقعة (${d.k}): قطعت ${fmt(d.rf[solvent] * df)} سم، إذن \u2066Rf = ${fmt(d.rf[solvent] * df)} ÷ ${fmt(df)} = ${fmt(d.rf[solvent], 2)}\u2069`).join('\n') + (ln.comps.length > 1 ? `\nانفصلت العينة X إلى ${ln.comps.length} بقع، إذن هي مخلوط.` : ''), st.tag);
     });
@@ -465,11 +462,12 @@ makeStation({
       if (running) return; running = true; done = false; measured.clear(); front = BASE - 1.01; answered = false;
       guessBtns.forEach(b => b.userData.set({ active: false })); guess = {};
       wM.color.set(solvent === 'w' ? 0xbfe3ff : 0xe8e2c4);
-      drawPaper(); drawTable(); beep(520);
+      drawPaper(); drawTable(); snd('whoosh', wp(paper), 1, .1);
       tween(1.2, t => { paper.position.lerpVectors(paperOut, paperPos, ease(t)); paper.scale.setScalar(1.8 - .8 * ease(t)); }, () => {
-        inBeaker = true; front = WATER;
+        inBeaker = true; front = WATER; snd('drip', wp(paper), .1); sfx.keep('seep', 1, wp(paper));
         setInfo('يصعد المذيب في الورقة…', 'يرتفع المذيب في الورقة بالخاصية الشعرية حاملًا معه الملونات. المادة الأكثر ذوبانًا في المذيب تتحرك أسرع وتقطع مسافة أكبر.\nلاحظ أن خط البداية أعلى من مستوى المذيب، فلا تذوب البقع في الكأس.', st.tag);
         tween(9, t => { front = WATER + (FRONT_MAX - WATER) * (1 - (1 - t) ** 1.6); drawPaper(); }, () => {
+          sfx.stop('seep'); snd('whoosh', wp(paper), .8, .08);
           tween(1, t => { paper.position.lerpVectors(paperPos, paperOut, ease(t)); paper.scale.setScalar(1 + .8 * ease(t)); }, () => {
             running = false; done = true; inBeaker = false; drawPaper(); drawTable(); good();
             setInfo('اكتملت عملية الفصل', 'أُخرجت الورقة قبل وصول المذيب إلى طرفها العلوي، وحُدّد خط جبهة المذيب بقلم رصاص.\nانقر على الورقة فوق كل عمود لقياس المسافات وحساب Rf:\nRf = المسافة التي قطعتها المادة ÷ المسافة التي قطعها المذيب\nثم حدد في اللوحة على يمينك الملونات الموجودة في العينة X.', st.tag);
@@ -493,7 +491,7 @@ makeStation({
       sideBtns.visible = done;
     }
     let guess = {};
-    const guessBtns = DYES.map(d => { const b = button(d.k, .12, .05, () => { guess[d.k] = !guess[d.k]; b.userData.set({ active: guess[d.k] }); beep(600); }, { bg: '#3b4b57' }); return b; });
+    const guessBtns = DYES.map(d => { const b = button(d.k, .12, .05, () => { guess[d.k] = !guess[d.k]; b.userData.set({ active: guess[d.k] }); }, { bg: '#3b4b57' }); return b; });
     const check = button('تحقّق', .12, .05, () => {
       if (measured.size < 2) { bad(); setInfo('قِس أولًا', 'انقر على الورقة فوق عمود العينة X وعلى أعمدة الملونات لمقارنة قيم Rf قبل الإجابة.', st.tag); return; }
       const ok = DYES.every(d => !!guess[d.k] === mix[0].includes(d.k)); (ok ? good : bad)();
@@ -501,12 +499,12 @@ makeStation({
     }, { bg: '#1f9d6b' });
     st.showSide = () => { side.visible = true; sideBtns.clear(); [...guessBtns, check].forEach((b, i) => { b.position.set(.28 - i * .14, -.29, 0); sideBtns.add(b); }); drawTable(); };
     const sBtns = [];
-    const setSolvent = s => { if (running) return; solvent = s; sBtns.forEach(b => b.userData.set({ active: b.userData.s === s })); front = BASE; done = false; measured.clear(); wM.color.set(s === 'w' ? 0xbfe3ff : 0xe8e2c4); drawPaper(); drawTable(); beep(600); setInfo(`المذيب: ${s === 'w' ? 'الماء' : 'الإيثانول'}`, s === 'e' ? 'الإيثانول مذيب عضوي يتبخر بسهولة، لذلك يُغطّى الكأس أثناء التجربة. وهو قابل للاشتعال: أبعده عن اللهب.\nاضغط «ابدأ» لتكرار التجربة ومقارنة قيم Rf.' : 'اضغط «ابدأ» لوضع الورقة في الكأس.', st.tag); };
+    const setSolvent = s => { if (running) return; solvent = s; sBtns.forEach(b => b.userData.set({ active: b.userData.s === s })); front = BASE; done = false; measured.clear(); wM.color.set(s === 'w' ? 0xbfe3ff : 0xe8e2c4); drawPaper(); drawTable(); snd('pour', wp(paper), .5); setInfo(`المذيب: ${s === 'w' ? 'الماء' : 'الإيثانول'}`, s === 'e' ? 'الإيثانول مذيب عضوي يتبخر بسهولة، لذلك يُغطّى الكأس أثناء التجربة. وهو قابل للاشتعال: أبعده عن اللهب.\nاضغط «ابدأ» لتكرار التجربة ومقارنة قيم Rf.' : 'اضغط «ابدأ» لوضع الورقة في الكأس.', st.tag); };
     const bW = button('المذيب: الماء', .18, .062, () => setSolvent('w'), { bg: '#3b4b57' }); bW.userData.s = 'w';
     const bE = button('المذيب: الإيثانول', .18, .062, () => setSolvent('e'), { bg: '#3b4b57' }); bE.userData.s = 'e';
     sBtns.push(bW, bE); bW.userData.set({ active: true });
     const bRun = button('ابدأ', .14, .062, start, { bg: '#1f9d6b' });
-    const bNew = button('عينة X جديدة', .18, .062, () => { if (running) return; let m; do m = MIXES[Math.floor(Math.random() * MIXES.length)]; while (m === mix); mix = m; front = BASE; done = false; measured.clear(); drawPaper(); drawTable(); beep(520); setInfo('عينة جديدة', `العينة X الآن مأخوذة من ${mix[1]}. اضغط «ابدأ».`, st.tag); }, { bg: '#a0501a' });
+    const bNew = button('عينة X جديدة', .18, .062, () => { if (running) return; let m; do m = MIXES[Math.floor(Math.random() * MIXES.length)]; while (m === mix); mix = m; front = BASE; done = false; measured.clear(); drawPaper(); drawTable(); snd('drip', wp(paper)); setInfo('عينة جديدة', `العينة X الآن مأخوذة من ${mix[1]}. اضغط «ابدأ».`, st.tag); }, { bg: '#a0501a' });
     layoutRow(st.consoleG, [bRun, bW, bE, bNew], .18);
     drawPaper();
   },
@@ -569,16 +567,16 @@ makeStation({
     function selectEl(e, i) {
       if (busy) return;
       if (cur === e) { testCond(); return; }
-      busy = true; setBulb(false); beep(560);
+      busy = true; setBulb(false); snd('whoosh', wp(e.obj), .7, .08);
       const prev = cur; cur = e;
       if (prev) { const a = prev.obj.position.clone(); tween(.6, t => prev.obj.position.lerpVectors(a, prev.home, ease(t))); }
       const a = e.obj.position.clone();
-      tween(.8, t => { e.obj.position.lerpVectors(a, TEST, ease(t)); e.obj.position.y += Math.sin(t * Math.PI) * .08; }, () => { busy = false; testCond(); });
+      tween(.8, t => { e.obj.position.lerpVectors(a, TEST, ease(t)); e.obj.position.y += Math.sin(t * Math.PI) * .08; }, () => { busy = false; snd('click', wp(e.obj)); testCond(); });
     }
     function testCond() {
       const e = cur, i = ELS.indexOf(e);
       if (e.broken) { bad(); setInfo('العينة مكسّرة', 'تفتّتت هذه العينة عند الطرق، فلا يمكن وصلها بالدائرة. اضغط «إعادة الضبط» للحصول على عينة جديدة.', st.tag); return; }
-      rec[i].cond = e.cond; rec[i].look = e.look; setBulb(e.cond); (e.cond ? good : () => beep(300, .2))(); drawTable();
+      rec[i].cond = e.cond; rec[i].look = e.look; setBulb(e.cond); if (e.cond) { snd('zap', wp(e.obj)); setTimeout(good, 250); } else snd('neutral', wp(e.obj)); drawTable();
       setInfo(`${e.n} في الدائرة`, (e.cond ? 'أضاء المصباح: العينة موصلة للكهرباء.' : 'لم يضئ المصباح: العينة عازلة (لا توصل الكهرباء).') + `\nالمظهر: ${e.look}.\nالخطوة التالية: اضغط «اطرق العينة» لاختبار قابليتها للطرق، ثم صنّفها من اللوحة على يمينك.` + (e.s === 'C' ? '\nانتبه: الجرافيت استثناء! هو لافلز لكنه يوصل الكهرباء.' : ''), st.tag);
     }
     function hit() {
@@ -587,7 +585,7 @@ makeStation({
       const e = cur, i = ELS.indexOf(e); if (e.broken || e.flat) return;
       busy = true; hammer.visible = true; setBulb(false);
       tween(.5, t => { hammer.position.set(TEST.x, TEST.y + .22 - .19 * ease(t), TEST.z); hammer.rotation.z = (1 - t) * .5; }, () => {
-        beep(120, .15, 'square', .08);
+        const hp = wp(hammer); snd('thud', hp, .4); sfx.haptic(1, 80); if (!e.metal) snd('crack', hp);
         if (e.metal) { e.flat = true; e.mesh.scale.set(1.08, .45, 1.6); rec[i].ham = 'ينبسط'; }
         else { e.broken = true; e.mesh.visible = false; e.frags.visible = true; rec[i].ham = 'يتفتّت'; setBulb(false); }
         tween(.4, t => hammer.position.y = TEST.y + .03 + .2 * t, () => { hammer.visible = false; busy = false; });
@@ -713,7 +711,7 @@ makeStation({
       sideP.userData.tex.needsUpdate = true;
       sideBtns.visible = !!quiz;
     }
-    function show(k) { quiz = null; build(k); drawSide(); beep(620);
+    function show(k) { quiz = null; build(k); drawSide(); snd('pop', wp(holder));
       const M = MOLS[k], c2 = M.b.some(b => b[2] === 2), c3 = M.b.some(b => b[2] === 3);
       setInfo(`${M.n} ${M.f}`, (c3 ? 'يحتوي هذا الجزيء على رابطة ثلاثية: تشترك الذرتان في ثلاثة أزواج من الإلكترونات.' : c2 ? 'يحتوي هذا الجزيء على رابطة ثنائية واحدة على الأقل: تشترك الذرتان في زوجين من الإلكترونات.' : 'جميع الروابط في هذا الجزيء أحادية: تشترك كل ذرتين في زوج واحد من الإلكترونات.') + '\nانقر على النموذج لإيقاف الدوران أو تشغيله. قارن النموذج ثلاثي الأبعاد بالتركيب البنائي على يمينك، وارسمه في جدول الكتاب.', st.tag); }
     function newQuiz() {
@@ -724,7 +722,7 @@ makeStation({
       const [b, bi] = pickFrom[Math.floor(Math.random() * pickFrom.length)];
       quiz = { bi, n: b[2], done: false };
       M.bonds[bi].userData.m.color.set(0xf6ad1b); M.bonds[bi].userData.m.emissive = new THREE.Color(0xf6ad1b); M.bonds[bi].userData.m.emissiveIntensity = .6;
-      drawSide(); beep(520);
+      drawSide(); snd('pop', wp(holder));
       setInfo('اختبر نفسك', `انظر إلى نموذج ${M.n}. كم زوجًا من الإلكترونات تتشارك فيه الذرتان عند الرابطة المضاءة؟ أجب من اللوحة على يمينك.`, st.tag);
     }
     const ans = [['أحادية', 1], ['ثنائية', 2], ['ثلاثية', 3]].map(([l, n]) => button(l, .16, .05, () => {
@@ -733,7 +731,7 @@ makeStation({
       setInfo(ok ? 'إجابة صحيحة' : 'حاول مرة أخرى', ok ? `الرابطة ${l}: ${n === 1 ? 'زوج واحد' : n === 2 ? 'زوجان' : 'ثلاثة أزواج'} من الإلكترونات المشتركة. اضغط «اختبرني» لسؤال آخر.` : 'عُدّ الأعمدة التي تصل بين الذرتين في النموذج: كل عمود يمثل زوجًا مشتركًا من الإلكترونات.', st.tag);
     }, { bg: '#3b4b57' }));
     st.showSide = () => { side.visible = true; sideBtns.clear(); ans.forEach((b, i) => { b.position.set(.19 - i * .19, -.29, 0); sideBtns.add(b); }); drawSide(); };
-    holder.add(proxy(new THREE.SphereGeometry(.2, 12, 10), () => { spin = !spin; beep(spin ? 700 : 450); }, holder));
+    holder.add(proxy(new THREE.SphereGeometry(.2, 12, 10), () => { spin = !spin; snd('whirr', wp(holder), spin); }, holder));
     st.update = dt => { if (spin && mol) mol.rotation.y += dt * .5; };
     const molBtns = MOLS.map((M, k) => button(M.f, .1, .05, () => show(k), { bg: '#2b6cb0' }));
     const row1 = new THREE.Group(), row2 = new THREE.Group(), row3 = new THREE.Group();
@@ -806,7 +804,7 @@ makeStation({
       if (run) return;
       if (runs.length >= 5) runs.shift();
       run = { s: { ...sel }, k: kOf(sel), pts: [[0, 0]] };
-      run.col = COLS[runsMade++ % 5]; runs.push(run); t = 0; acc = 0; makeChips(); setV(0); drawGraph(); beep(520);
+      run.col = COLS[runsMade++ % 5]; runs.push(run); t = 0; acc = 0; makeChips(); setV(0); drawGraph(); snd('pour', wp(flask), .9); setTimeout(() => snd('thud', wp(flask), .12), 900);
       acidM.color.set(new THREE.Color(0xcfe9f7).lerp(new THREE.Color(0xffd8a8), sel.t / 2 * .5));
       setInfo('بدأ التفاعل', `${desc(run.s)}\nأُضيف الحمض إلى الرخام وأُغلق الدورق بالسدادة. يُجمع غاز ثاني أكسيد الكربون في المحقن الغازي ويُقاس حجمه كل 10 ثوانٍ (الزمن مُسرّع).`, st.tag);
     }
@@ -816,6 +814,7 @@ makeStation({
         const V = Vof(run.k, t); setV(V); drawReadout(V);
         if (t >= run.pts.length * 10) { run.pts.push([run.pts.length * 10, Vof(run.k, run.pts.length * 10) + (Math.random() - .5) * .6]); drawGraph(); }
         const rate = run.k * (VMAX - V); acc += rate * dt * 3;
+        sfx.keep('fizz', Math.min(1, Math.sqrt(rate / 20)), wp(flask));
         while (acc > 1) { acc--; const b = bubbles.find(b => !b.visible); if (!b) break; const c = chips.children[Math.floor(Math.random() * chips.children.length)]; b.position.copy(c.position); b.visible = true; }
         chips.children.forEach(c => c.scale.setScalar(Math.max(.15, 1 - V / VMAX * .85)));
         if (t >= TMAX) finish();
@@ -823,7 +822,7 @@ makeStation({
       bubbles.forEach(b => { if (!b.visible) return; b.position.y += dt * .08; if (b.position.y > .05) b.visible = false; });
     };
     function finish() {
-      const r = run; run = null; good();
+      const r = run; run = null; sfx.stop('fizz'); good();
       const prev = runs[runs.length - 2];
       let body = `الحجم الكلي للغاز ≈ ${VMAX} mL. لاحظ أن الحجم النهائي لا يتغير لأن كتلة الرخام نفسها والحمض بوفرة، أما سرعة الوصول إليه فتتغير.`;
       if (prev) {
@@ -848,13 +847,13 @@ makeStation({
     st.showSide = () => { side.visible = true; sideBtns.clear(); drawGraph(); };
     const groups = [];
     function choice(list, key) {
-      const bs = list.map(([l], i) => { const b = button(l, .14, .05, () => { if (run) return; sel[key] = i; bs.forEach((x, j) => x.userData.set({ active: j === i })); if (key === 'a') makeChips(); beep(600); }, { bg: '#3b4b57' }); return b; });
+      const bs = list.map(([l], i) => { const b = button(l, .14, .05, () => { if (run) return; sel[key] = i; bs.forEach((x, j) => x.userData.set({ active: j === i })); if (key === 'a') makeChips(); }, { bg: '#3b4b57' }); return b; });
       bs[sel[key]].userData.set({ active: true }); groups.push(bs); return bs;
     }
     const rA = new THREE.Group(), rC = new THREE.Group(), rT = new THREE.Group();
     rA.position.y = .065; rT.position.y = -.065;
     const bRun = button('ابدأ', .14, .05, start, { bg: '#1f9d6b' });
-    const bClr = button('مسح الرسم', .14, .05, () => { if (run) return; runs.length = 0; drawGraph(); setV(0); beep(400); }, { bg: '#5a6772' });
+    const bClr = button('مسح الرسم', .14, .05, () => { if (run) return; runs.length = 0; drawGraph(); setV(0); snd('erase'); }, { bg: '#5a6772' });
     const tag = (s) => { const m = label3D(s, .14, .05, { size: 19, bg: 'rgba(12,28,38,.85)', color: '#c9d6de' }); return m; };
     layoutRow(rA, [tag('مساحة السطح:'), ...choice(AREA, 'a'), bRun], .14, .05, .012);
     layoutRow(rC, [tag('تركيز الحمض:'), ...choice(CONC, 'c'), bClr], .14, .05, .012);
@@ -889,12 +888,15 @@ makeStation({
 const navButtons = [];
 [['منحنى التبريد', 0], ['الكروماتوجرافيا', 1], ['الفلزات واللافلزات', 2], ['نمذجة الجزيئات', 3], ['سرعة التفاعل', 4], ['الشاشة الرئيسية', -1]].forEach(([label, i], k) => {
   const st = stations[i] || null;
-  const b = button(label, .36, .07, () => { beep(620); enterStation(st); }, { bg: i < 0 ? '#5a6772' : '#2b6cb0' });
+  const b = button(label, .36, .07, () => { snd('whoosh', null, .5, .14); enterStation(st); }, { bg: i < 0 ? '#5a6772' : '#2b6cb0' });
   b.userData.st = st; b.position.set(0, .255 - k * .082, 0); nav.add(b); navButtons.push(b);
 });
-const hUp = button('رفع الطاولة', .17, .06, () => { world.position.y = Math.min(world.position.y + .05, .4); beep(700); }, { bg: '#3b4b57' });
-const hDn = button('خفض الطاولة', .17, .06, () => { world.position.y = Math.max(world.position.y - .05, -.4); beep(500); }, { bg: '#3b4b57' });
-hUp.position.set(.095, -.31, 0); hDn.position.set(-.095, -.31, 0); nav.add(hUp, hDn);
+const hUp = button('رفع الطاولة', .17, .06, () => { world.position.y = Math.min(world.position.y + .05, .4); snd('motor', true); }, { bg: '#3b4b57' });
+const hDn = button('خفض الطاولة', .17, .06, () => { world.position.y = Math.max(world.position.y - .05, -.4); snd('motor', false); }, { bg: '#3b4b57' });
+const bMute = button(sfx.muted ? 'الصوت: مغلق' : 'الصوت: يعمل', .36, .05, () => { sfx.toggle(); if (!sfx.muted) snd('blip'); }, { bg: '#3b4b57' });
+sfx.onChange(m => bMute.userData.set({ label: m ? 'الصوت: مغلق' : 'الصوت: يعمل', bg: m ? '#7a3b3b' : '#3b4b57' }));
+if (sfx.muted) bMute.userData.set({ bg: '#7a3b3b' });
+hUp.position.set(.095, -.27, 0); hDn.position.set(-.095, -.27, 0); bMute.position.set(0, -.335, 0); nav.add(hUp, hDn, bMute);
 
 
 // ---------- أذرع التحكم واليدان ----------
@@ -905,7 +907,7 @@ const tmpM = new THREE.Matrix4();
 function handleSelect(origin, dir) {
   if (current?.onAnySelect?.()) return;
   const h = pick(origin, dir);
-  if (h) h.object.userData.onSelect?.(h);
+  if (h) { snd('tap', h.point); h.object.userData.onSelect?.(h); }
 }
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
@@ -914,9 +916,9 @@ for (let i = 0; i < 2; i++) {
   line.scale.z = 2; c.add(line);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf6ad1b })); dot.visible = false; scene.add(dot);
   c.userData.line = line; c.userData.dot = dot;
-  c.addEventListener('connected', e => { c.userData.connected = true; line.visible = true; });
+  c.addEventListener('connected', e => { c.userData.connected = true; c.userData.src = e.data; line.visible = true; });
   c.addEventListener('disconnected', () => { c.userData.connected = false; dot.visible = false; });
-  c.addEventListener('select', () => { const { o, d } = rayOf(c); handleSelect(o, d); });
+  c.addEventListener('select', e => { sfx.unlock(); sfx.haptic(.5, 30, e.data); const { o, d } = rayOf(c); handleSelect(o, d); });
   scene.add(c); pointers.push(c);
   const grip = renderer.xr.getControllerGrip(i); grip.add(cmf.createControllerModel(grip)); scene.add(grip);
   const hand = renderer.xr.getHand(i); hand.add(hmf.createHandModel(hand, 'mesh')); scene.add(hand);
@@ -941,7 +943,7 @@ canvas.addEventListener('pointerup', e => {
 addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); current?.onAnySelect?.(); } });
 
 // تأثير التحويم
-let hovered = new Set();
+let hovered = new Set(), mouseHov = null;
 function updateHover() {
   const now = new Set();
   if (renderer.xr.isPresenting) {
@@ -950,10 +952,14 @@ function updateHover() {
       const { o, d } = rayOf(c); const h = pick(o, d);
       c.userData.line.scale.z = h ? h.distance : 2;
       c.userData.dot.visible = !!h; if (h) { c.userData.dot.position.copy(h.point); now.add(h.object.userData.hoverTarget); }
+      const tg = h ? h.object.userData.hoverTarget : null;
+      if (tg !== c.userData.hov) { c.userData.hov = tg; if (tg) { snd('hover', h.point); sfx.haptic(.12, 10, c.userData.src); } }
     }
   } else if (mouseIn) {
     raycaster.setFromCamera(mouse, camera); const h = pick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
     if (h) now.add(h.object.userData.hoverTarget);
+    const tg = h ? h.object.userData.hoverTarget : null;
+    if (tg !== mouseHov) { mouseHov = tg; if (tg) snd('hover'); }
     canvas.style.cursor = h ? 'pointer' : 'grab';
   }
   for (const o of hovered) if (!now.has(o)) o.scale.divideScalar(1.07);
@@ -971,6 +977,7 @@ async function startXR(mode) {
     renderer.setClearAlpha(ar ? 0 : 1);
     session.addEventListener('end', () => { scene.background = BG; room.visible = true; renderer.setClearAlpha(1); });
     await renderer.xr.setSession(session);
+    snd('welcome');
   } catch (e) { msgt.textContent = 'تعذّر بدء الجلسة: ' + (e && e.message ? e.message : e); }
 }
 if (navigator.xr) {
@@ -979,6 +986,10 @@ if (navigator.xr) {
 } else { bvr.textContent = 'افتح الصفحة في متصفح نظارة ميتا'; bar.style.display = 'none'; }
 bvr.onclick = () => startXR('immersive-vr');
 bar.onclick = () => startXR('immersive-ar');
+const bsnd = document.getElementById('bsnd');
+const showSnd = m => { bsnd.textContent = m ? '🔇' : '🔊'; bsnd.setAttribute('aria-label', m ? 'تشغيل الأصوات' : 'كتم الأصوات'); };
+showSnd(sfx.muted); sfx.onChange(showSnd);
+bsnd.onclick = () => { sfx.toggle(); if (!sfx.muted) snd('blip'); };
 
 // ---------- الحلقة ----------
 enterStation(null);
@@ -991,6 +1002,7 @@ renderer.setAnimationLoop(() => {
   if (!renderer.xr.isPresenting) orbit.update();
   updateHover();
   renderer.render(scene, camera);
+  sfx.listen(camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 </script>
