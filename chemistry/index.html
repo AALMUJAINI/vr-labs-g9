@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مختبر الكيمياء الافتراضي للصف التاسع</title>
+<meta name="claude:search" content="مختبر كيمياء ثلاثي الأبعاد بالواقع الافتراضي لطلاب الصف التاسع يعمل على نظارات ميتا كويست وفي المتصفح. يضم خمس محطات تفاعلية من كتاب الطالب: منحنى التبريد ونموذج الجسيمات، وفصل ملونات الطعام بالكروماتوجرافيا وحساب Rf، واختبار الفلزات واللافلزات بدائرة كهربائية، ونمذجة الروابط التساهمية في جزيئات ثلاثية الأبعاد، والعوامل المؤثرة في سرعة التفاعل مع محقن غازي ورسم بياني.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 Cairo,Tahoma,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;display:block;width:100%;height:100%}
+#hud{position:fixed;top:12px;right:12px;left:12px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none;flex-wrap:wrap}
+#hud>*{pointer-events:auto}
+#brand{background:rgba(10,22,30,.82);padding:10px 16px;border-radius:12px;max-width:460px}
+#brand h1{margin:0;font-size:20px;line-height:1.3}
+#brand p{margin:4px 0 0;font-size:14px;color:#b8c7d1}
+#xr{display:flex;gap:8px;flex-wrap:wrap}
+#xr button{font:700 16px Cairo,Tahoma,sans-serif;min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#1f9d6b;color:#fff;cursor:pointer}
+#xr button.ar{background:#2b6cb0}
+#xr button:disabled{background:#4a5560;color:#c9d1d6;cursor:not-allowed}
+#xr button:focus-visible{outline:3px solid #f6ad1b;outline-offset:2px}
+#msg{position:fixed;bottom:12px;right:12px;left:12px;text-align:center;font-size:14px;color:#c9d6de;pointer-events:none}
+#msg span{background:rgba(10,22,30,.8);padding:6px 12px;border-radius:10px;display:inline-block}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0f1c24;font-size:18px;z-index:5}
+</style>
+</head>
+<body>
+<div id="load">جارٍ تحميل المختبر الافتراضي…</div>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="brand"><h1>مختبر الكيمياء الافتراضي · الصف التاسع</h1><p>خمس محطات من كتاب الطالب. على النظارة: اضغط «ادخل الواقع الافتراضي». على الحاسوب: اسحب للتدوير وانقر على الأزرار.</p></div>
+  <div id="xr"><button id="bvr" disabled>ادخل الواقع الافتراضي</button><button id="bar" class="ar" disabled>الواقع المختلط</button></div>
+</div>
+<div id="msg"><span id="msgt">وجّه الشعاع نحو أي زر واضغط الزناد، أو اقرص بالإبهام والسبابة عند تتبع اليدين.</span></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+
+const FONT = "Cairo, 'Noto Sans Arabic', Tahoma, sans-serif";
+try { await Promise.race([Promise.all([document.fonts.load(`700 40px Cairo`, 'عربي'), document.fonts.load(`400 40px Cairo`, 'عربي')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+
+// ---------- أساسيات المشهد ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+
+const scene = new THREE.Scene();
+const BG = new THREE.Color(0x1b2a33);
+scene.background = BG;
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.02, 50);
+camera.position.set(0, 1.5, 1.05);
+const orbit = new OrbitControls(camera, canvas);
+orbit.target.set(0, 1.25, -0.85);
+orbit.enableDamping = true;
+orbit.maxDistance = 3; orbit.minDistance = 0.3;
+orbit.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(1, 3, 1.5);
+scene.add(sun);
+
+// الغرفة
+const room = new THREE.Group(); scene.add(room);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 48), new THREE.MeshStandardMaterial({ color: 0x2c3e48, roughness: .9 }));
+floor.rotation.x = -Math.PI / 2; room.add(floor);
+const grid = new THREE.GridHelper(12, 24, 0x4b6573, 0x38505d); grid.position.y = 0.002; room.add(grid);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.2), new THREE.MeshStandardMaterial({ color: 0x24404d, roughness: 1 }));
+wall.position.set(0, 1.6, -2.2); room.add(wall);
+
+// كل ما يتحرك مع ضبط الارتفاع
+const world = new THREE.Group(); scene.add(world);
+
+// الطاولة
+const bench = new THREE.Group(); world.add(bench);
+const benchTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.75), new THREE.MeshStandardMaterial({ color: 0xf1f3f4, roughness: .5 }));
+benchTop.position.set(0, 0.825, -0.85); bench.add(benchTop);
+const cab = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.78, 0.66), new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: .8 }));
+cab.position.set(0, 0.4, -0.86); bench.add(cab);
+const BENCH_Y = 0.85;
+
+// ---------- أدوات الرسم على اللوحات ----------
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function wrap(ctx, str, maxW) {
+  const out = [];
+  for (const para of String(str).split('\n')) {
+    let line = '';
+    for (const w of para.split(' ')) {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function txt(ctx, str, x, y, o = {}) {
+  const { size = 32, weight = 400, color = '#fff', align = 'right', maxW = 1e9, lh = 1.55 } = o;
+  str = String(str).replace(/(\d[\d.]*\s?(?:°C|mL|mol\/L))/g, '\u2066$1\u2069');
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.direction = /[\u0600-\u06FF]/.test(str) ? 'rtl' : 'ltr'; ctx.textBaseline = 'top';
+  const lines = wrap(ctx, str, maxW);
+  lines.forEach((l, i) => ctx.fillText(l, x, y + i * size * lh));
+  return y + lines.length * size * lh;
+}
+function canvasPlane(w, h, ppm = 800) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * ppm); c.height = Math.round(h * ppm);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  Object.assign(m.userData, { ctx: c.getContext('2d'), canvas: c, tex });
+  return m;
+}
+
+// ---------- نظام التفاعل ----------
+const interactives = [];
+const raycaster = new THREE.Raycaster();
+function worldVisible(o) { while (o) { if (!o.visible) return false; if (o === scene) return true; o = o.parent; } return false; }
+function pick(origin, dir) {
+  raycaster.set(origin, dir); raycaster.far = 8;
+  for (const h of raycaster.intersectObjects(interactives, false)) if (worldVisible(h.object)) return h;
+  return null;
+}
+function clickable(obj, onSelect, hoverTarget) { obj.userData.onSelect = onSelect; obj.userData.hoverTarget = hoverTarget || obj; interactives.push(obj); return obj; }
+const hitMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function proxy(geom, onSelect, hoverTarget) { return clickable(new THREE.Mesh(geom, hitMat), onSelect, hoverTarget); }
+
+function button(label, w, h, onSelect, o = {}) {
+  const m = canvasPlane(w, h, 700);
+  m.userData.state = { label, bg: o.bg || '#2b6cb0', fg: '#fff', active: false };
+  m.userData.redraw = () => {
+    const { ctx, canvas: c, state: s } = m.userData;
+    ctx.clearRect(0, 0, c.width, c.height);
+    rr(ctx, 4, 4, c.width - 8, c.height - 8, c.height * 0.3);
+    ctx.fillStyle = s.active ? '#f6ad1b' : s.bg; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.stroke();
+    let fs = o.size || c.height * 0.44;
+    ctx.direction = /[\u0600-\u06FF]/.test(s.label) ? 'rtl' : 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    do { ctx.font = `700 ${fs}px ${FONT}`; fs -= 2; } while (ctx.measureText(s.label).width > c.width * 0.88 && fs > 10);
+    ctx.fillStyle = s.active ? '#1a1a1a' : s.fg;
+    ctx.fillText(s.label, c.width / 2, c.height / 2 + 2);
+    m.userData.tex.needsUpdate = true;
+  };
+  m.userData.set = (p) => { Object.assign(m.userData.state, p); m.userData.redraw(); };
+  m.userData.redraw();
+  return clickable(m, onSelect);
+}
+
+// صوت بسيط
+let actx;
+function beep(f = 660, d = 0.08, type = 'sine', vol = 0.08) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = vol;
+    o.connect(g).connect(actx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.stop(actx.currentTime + d + 0.02);
+  } catch (e) {}
+}
+const good = () => { beep(660, .09); setTimeout(() => beep(880, .12), 90); };
+const bad = () => beep(180, .2, 'square', .05);
+
+// حركات بسيطة
+const tweens = [];
+function tween(dur, fn, done) { tweens.push({ t: 0, dur, fn, done }); }
+const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+
+// ---------- اللوحات الثابتة ----------
+const info = canvasPlane(1.5, 0.6, 720);
+info.position.set(0, 1.8, -1.32); world.add(info);
+function setInfo(title, body, tag) {
+  const { ctx, canvas: c } = info.userData;
+  ctx.clearRect(0, 0, c.width, c.height);
+  rr(ctx, 0, 0, c.width, c.height, 36); ctx.fillStyle = 'rgba(12,28,38,.93)'; ctx.fill();
+  ctx.fillStyle = '#1f9d6b'; rr(ctx, 0, 0, c.width, 92, [36, 36, 0, 0]); ctx.fill();
+  txt(ctx, title, c.width - 40, 14, { size: 44, weight: 700 });
+  if (tag) txt(ctx, tag, 40, 26, { size: 28, color: '#d9f7ea', align: 'left' });
+  txt(ctx, body, c.width - 40, 116, { size: 31, maxW: c.width - 80, color: '#e8eef2' });
+  info.userData.tex.needsUpdate = true;
+}
+
+// لوحة جانبية (نتائج / رسم بياني)
+const side = new THREE.Group(); side.position.set(1.02, 1.32, -0.82); side.rotation.y = -0.75; world.add(side);
+const sideP = canvasPlane(0.72, 0.72, 800); side.add(sideP);
+const sideBtns = new THREE.Group(); sideBtns.position.z = 0.005; side.add(sideBtns);
+function sideClear() {
+  const { ctx, canvas: c } = sideP.userData;
+  ctx.clearRect(0, 0, c.width, c.height);
+  rr(ctx, 0, 0, c.width, c.height, 30); ctx.fillStyle = 'rgba(12,28,38,.93)'; ctx.fill();
+  return { ctx, W: c.width, H: c.height };
+}
+
+// قائمة المحطات (يسار)
+const nav = new THREE.Group(); nav.position.set(-1.0, 1.35, -0.82); nav.rotation.y = 0.75; world.add(nav);
+const navBg = canvasPlane(0.42, 0.74, 600); navBg.position.z = -0.004; nav.add(navBg);
+{ const { ctx, canvas: c } = navBg.userData; rr(ctx, 0, 0, c.width, c.height, 26); ctx.fillStyle = 'rgba(12,28,38,.9)'; ctx.fill(); txt(ctx, 'المحطات', c.width - 24, 14, { size: 34, weight: 700 }); navBg.userData.tex.needsUpdate = true; }
+
+// لوحة التحكم على حافة الطاولة
+const consoleG = new THREE.Group(); consoleG.position.set(0, 0.9, -0.5); consoleG.rotation.x = -0.95; world.add(consoleG);
+
+function layoutRow(group, items, w = 0.2, h = 0.062, gap = 0.016) {
+  const total = items.length * w + (items.length - 1) * gap;
+  items.forEach((b, i) => { b.position.set(total / 2 - w / 2 - i * (w + gap), 0, 0); group.add(b); });
+}
+
+// ---------- المحطات ----------
+const stations = [];
+let current = null;
+
+function enterStation(st) {
+  if (current) { current.group.visible = false; current.consoleG.visible = false; current.exit?.(); }
+  current = st;
+  navButtons.forEach(b => b.userData.set({ active: b.userData.st === st }));
+  side.visible = false; sideBtns.clear();
+  if (!st) { setInfo('مرحبًا بك في مختبر الكيمياء الافتراضي', 'اختر محطة من القائمة على يسارك. كل محطة تحاكي نشاطًا من كتاب الطالب للصف التاسع.\nالتحكم: وجّه الشعاع الخارج من يدك نحو الزر أو الأداة ثم اضغط الزناد، أو اقرص بإصبعي الإبهام والسبابة إن كنت تستخدم يديك دون أذرع التحكم.\nلوحة الأزرار الخاصة بكل محطة موجودة على الحافة الأمامية للطاولة أمامك.', 'الصف التاسع'); return; }
+  st.group.visible = true; st.consoleG.visible = true; st.enter();
+}
+
+function makeStation(def) {
+  const st = { ...def, group: new THREE.Group(), consoleG: new THREE.Group() };
+  st.group.visible = false; st.consoleG.visible = false;
+  world.add(st.group); consoleG.add(st.consoleG);
+  stations.push(st);
+  def.build(st);
+  return st;
+}
+
+function mat(color, opacity = 1, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: .55, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, ...extra });
+}
+const glassMat = () => mat(0xdff1ff, .22, { roughness: .05, side: THREE.DoubleSide });
+function label3D(text, w, h, o = {}) {
+  const m = canvasPlane(w, h, o.ppm || 1000); const { ctx, canvas: c } = m.userData;
+  const size = o.size || 20;
+  rr(ctx, 0, 0, c.width, c.height, 12); ctx.fillStyle = o.bg || 'rgba(12,28,38,.88)'; ctx.fill();
+  txt(ctx, text, c.width / 2, (c.height - size * 1.25) / 2, { size, weight: 700, align: 'center', color: o.color || '#fff', maxW: c.width - 10, lh: 1.25 });
+  m.userData.tex.needsUpdate = true; return m;
+}
+function thermometer(h = .24) {
+  const t = new THREE.Group();
+  t.add(new THREE.Mesh(new THREE.CylinderGeometry(.0045, .0045, h, 12), mat(0xffffff, .4)));
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.0065, 12, 10), mat(0xd62828)); bulb.position.y = -h / 2; t.add(bulb);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(.002, .002, 1, 8), mat(0xd62828)); t.add(col);
+  t.userData.set = T => { const L = Math.max(.003, (T / 110) * (h - .02)); col.scale.y = L; col.position.y = -h / 2 + L / 2; };
+  return t;
+}
+function tubeBetween(points, r = .003, color = 0x333333) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  return new THREE.Mesh(new THREE.TubeGeometry(curve, 40, r, 8, false), mat(color));
+}
+const fmt = (v, d = 1) => v.toFixed(d);
+
+// ===== المحطة ١: منحنى التبريد =====
+makeStation({
+  key: 'cool', title: 'رسم منحنى تبريد', tag: 'النشاط ١-١',
+  build(st) {
+    const g = st.group;
+    const ROOM = 25, K = .22, LH = 39, TEND = 15, SEC = .75; // ثانية حقيقية لكل دقيقة
+    const SUB = [
+      { k: 'A', real: 'حمض الستياريك، وهو مادة نقية تتجمد عند 69°C', pure: true, mp: 69, liq: 0xf7f0cf, sol: 0xfdfdf8, x: -0.06 },
+      { k: 'B', real: 'شمع البارافين، وهو مخلوط من عدة مواد يتجمد على مدى من درجات الحرارة (58–48°C تقريبًا)', pure: false, lo: 48, hi: 58, liq: 0xf3d79c, sol: 0xf0e2c4, x: 0.14 },
+    ];
+    // الحمّام المائي على سخّان
+    const BX = -0.5, BZ = -0.86;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, .2), mat(0x3b4148)); plate.position.set(BX, BENCH_Y + .02, BZ); g.add(plate);
+    const hot = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .004, 32), mat(0x552222, 1, { emissive: 0xff3300, emissiveIntensity: .5 })); hot.position.set(BX, BENCH_Y + .042, BZ); g.add(hot);
+    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(.075, .07, .14, 32, 1, true), glassMat()); beaker.position.set(BX, BENCH_Y + .114, BZ); g.add(beaker);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(.071, .068, .1, 32), mat(0xa9d6f5, .4)); water.position.set(BX, BENCH_Y + .095, BZ); g.add(water);
+    const bl = label3D('حمّام مائي ساخن', .16, .035, { size: 19 }); bl.position.set(BX, BENCH_Y + .23, BZ + .08); g.add(bl);
+    // الحامل
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(.34, .025, .06), mat(0x6d4c41)); rack.position.set(.04, BENCH_Y + .09, BZ); g.add(rack);
+    [-.12, .2].forEach(x => { const leg = new THREE.Mesh(new THREE.BoxGeometry(.02, .09, .05), mat(0x6d4c41)); leg.position.set(x, BENCH_Y + .045, BZ); g.add(leg); });
+
+    SUB.forEach((s, i) => {
+      const tube = new THREE.Group(); g.add(tube); s.tube = tube;
+      const gl = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .16, 20, 1, true), glassMat()); gl.position.y = .08; tube.add(gl);
+      const bot = new THREE.Mesh(new THREE.SphereGeometry(.015, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), glassMat()); tube.add(bot);
+      s.m = mat(s.liq, .6); const cont = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, .07, 20), s.m); cont.position.y = .033; tube.add(cont);
+      const th = thermometer(); th.position.set(0, .14, 0); tube.add(th); s.th = th;
+      const lb = label3D(s.k, .04, .035, { size: 26 }); lb.position.set(0, .29, 0); tube.add(lb);
+      s.bath = new THREE.Vector3(BX - .025 + i * .05, BENCH_Y + .055, BZ);
+      s.rack = new THREE.Vector3(s.x, BENCH_Y + .02, BZ);
+      tube.add(proxy(new THREE.CylinderGeometry(.03, .03, .32, 8), () => explain(s), tube)).position.y = .14;
+      // نموذج الجسيمات
+      const box = new THREE.Group(); box.position.set(s.x, BENCH_Y + .5, BZ); g.add(box); s.box = box;
+      box.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(.1, .1, .1)), new THREE.LineBasicMaterial({ color: 0x9be7ff })));
+      const bl2 = label3D(`جسيمات المادة ${s.k}`, .13, .03, { size: 17 }); bl2.position.set(0, .075, 0); box.add(bl2);
+      s.parts = [];
+      const pm = mat(i ? 0xe9a23b : 0x5aa9e6);
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (let c = 0; c < 3; c++) {
+        const p = new THREE.Mesh(new THREE.SphereGeometry(.0095, 12, 8), pm); box.add(p);
+        s.parts.push({ p, home: new THREE.Vector3((a - 1) * .026, (b - 1) * .026, (c - 1) * .026), ph: [Math.random() * 7, Math.random() * 7, Math.random() * 7], w: [1 + Math.random(), 1 + Math.random(), 1 + Math.random()] });
+      }
+    });
+    const clockP = canvasPlane(.14, .06, 1600); clockP.position.set(.4, BENCH_Y + .12, BZ + .05); clockP.rotation.x = -.3; g.add(clockP);
+    function drawClock() {
+      const { ctx, canvas: c } = clockP.userData; ctx.clearRect(0, 0, c.width, c.height);
+      rr(ctx, 0, 0, c.width, c.height, 14); ctx.fillStyle = '#10181d'; ctx.fill();
+      txt(ctx, 'ساعة الإيقاف', c.width / 2, 4, { size: 22, align: 'center', color: '#9fb2bf' });
+      ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.font = `700 44px monospace`; ctx.fillStyle = '#7ee2b8';
+      const m = Math.floor(simT), sec = Math.floor((simT - m) * 60);
+      ctx.fillText(`${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, c.width / 2, 40);
+      clockP.userData.tex.needsUpdate = true;
+    }
+    let simT = 0, running = false, done = false, answered = false, nextRec = 0;
+    function reset() {
+      running = false; done = false; answered = false; simT = 0; nextRec = 0;
+      SUB.forEach(s => { s.T = 90; s.f = 0; s.pts = []; s.tube.position.copy(s.bath); s.th.userData.set(90); s.m.color.set(s.liq); s.m.opacity = .6; });
+      drawClock(); drawGraph();
+    }
+    function step(s, dt) {
+      if (s.pure) {
+        if (s.T > s.mp || s.f >= 1) { s.T -= K * (s.T - ROOM) * dt; if (s.f < 1 && s.T < s.mp) s.T = s.mp; }
+        else { s.f = Math.min(1, s.f + K * (s.mp - ROOM) * dt / LH); s.T = s.mp; if (s.f >= 1) s.T -= 1e-4; }
+      } else {
+        let r = K * (s.T - ROOM); if (s.T < s.hi && s.T > s.lo) r /= 1 + LH / (s.hi - s.lo);
+        s.T -= r * dt; s.f = Math.min(1, Math.max(0, (s.hi - s.T) / (s.hi - s.lo)));
+      }
+    }
+    function start() {
+      if (running) return;
+      reset(); running = 'move'; beep(520);
+      setInfo('نقل الأنبوبين إلى الحامل', 'صُهرت المادتان في الحمّام المائي عند 90°C. الآن نُخرج الأنبوبين ونضعهما في الحامل ونبدأ التوقيت.', st.tag);
+      SUB.forEach(s => { const a = s.tube.position.clone(); tween(1.2, t => { s.tube.position.lerpVectors(a, s.rack, ease(t)); s.tube.position.y += Math.sin(t * Math.PI) * .2; }); });
+      setTimeout(() => { if (running === 'move') { running = true; record(); } }, 1300);
+    }
+    function record() {
+      SUB.forEach(s => s.pts.push([simT, s.T + (simT ? (Math.random() - .5) * .5 : 0)])); nextRec += 1; drawGraph(); beep(900, .03, 'sine', .03);
+    }
+    st.update = (dt, time) => {
+      if (running === true) {
+        const dm = dt / SEC; const n = 10;
+        for (let i = 0; i < n; i++) SUB.forEach(s => step(s, dm / n));
+        simT += dm;
+        if (simT >= nextRec) record();
+        SUB.forEach(s => { s.th.userData.set(s.T); s.m.color.set(s.liq).lerp(new THREE.Color(s.sol), s.f); s.m.opacity = .6 + .4 * s.f; });
+        drawClock();
+        if (simT >= TEND) finish();
+      }
+      SUB.forEach(s => {
+        const f = s.f || 0, heat = (s.T ?? 90) / 90;
+        s.parts.forEach(q => {
+          const lx = Math.sin(time * q.w[0] * 1.6 * heat + q.ph[0]) * .034, ly = Math.sin(time * q.w[1] * 1.4 * heat + q.ph[1]) * .03 - .012, lz = Math.sin(time * q.w[2] * 1.5 * heat + q.ph[2]) * .034;
+          const vib = .002 * heat;
+          q.p.position.set(
+            q.home.x * f + lx * (1 - f) + Math.sin(time * 30 + q.ph[0]) * vib * f,
+            q.home.y * f + ly * (1 - f) + Math.sin(time * 27 + q.ph[1]) * vib * f,
+            q.home.z * f + lz * (1 - f) + Math.sin(time * 33 + q.ph[2]) * vib * f);
+        });
+      });
+    };
+    function finish() {
+      running = false; done = true; good(); drawGraph();
+      setInfo('انتهى التسجيل', 'وصلت درجة حرارة المادتين إلى ما دون 35°C. انظر إلى منحنيي التبريد على يمينك:\nأحد المنحنيين فيه جزء أفقي واضح (درجة الحرارة ثابتة أثناء التجمّد)، والآخر ينخفض ببطء على مدى من درجات الحرارة.\nأجب عن السؤال أسفل الرسم البياني، أو انقر على أي أنبوب لتفسير ما حدث.', st.tag);
+    }
+    function explain(s) {
+      beep(640);
+      if (!done) { setInfo(`المادة ${s.k}`, `درجة الحرارة الآن ${fmt(s.T)}°C. ${running ? 'راقب نموذج الجسيمات فوق الأنبوب: كلما تجمّدت المادة اقتربت الجسيمات وانتظمت في مواقع ثابتة تهتز حولها.' : 'اضغط «ابدأ التبريد» أولًا.'}`, st.tag); return; }
+      setInfo(`المادة ${s.k}: ${s.pure ? 'مادة نقية' : 'مخلوط'}`, `المادة ${s.k} هي ${s.real}.\n` + (s.pure ? 'ظلّت درجة الحرارة ثابتة أثناء التجمد لأن الطاقة الحرارية تتحرر عند تكوّن الروابط بين الجسيمات وانتظامها، فيعوَّض ما يُفقد من حرارة إلى الهواء.' : 'لم تثبت درجة الحرارة عند قيمة واحدة، بل انخفضت ببطء على مدى من درجات الحرارة، لأن مكونات المخلوط المختلفة تتجمّد عند درجات حرارة مختلفة.'), st.tag);
+    }
+    function drawGraph() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'منحنى التبريد: درجة الحرارة مقابل الزمن', W - 24, 12, { size: 25, weight: 700 });
+      const L = 80, R = W - 30, T = 70, B = H - 200, yMin = 20, yMax = 100;
+      const X = t => L + (R - L) * t / TEND, Y = v => T + (B - T) * (yMax - v) / (yMax - yMin);
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.15)';
+      for (let v = yMin; v <= yMax; v += 10) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke(); txt(ctx, `${v}`, L - 12, Y(v) - 10, { size: 17, color: '#9fb2bf' }); }
+      for (let t = 0; t <= TEND; t += 3) { ctx.beginPath(); ctx.moveTo(X(t), T); ctx.lineTo(X(t), B); ctx.stroke(); txt(ctx, `${t}`, X(t), B + 8, { size: 17, color: '#9fb2bf', align: 'center' }); }
+      txt(ctx, 'الزمن (دقيقة)', (L + R) / 2, B + 32, { size: 18, color: '#c9d6de', align: 'center' });
+      txt(ctx, '°C', L - 30, T - 34, { size: 18, color: '#c9d6de', align: 'center' });
+      const cols = ['#5aa9e6', '#e9a23b'];
+      SUB.forEach((s, i) => {
+        if (!s.pts?.length) return;
+        ctx.strokeStyle = cols[i]; ctx.lineWidth = 3; ctx.beginPath();
+        s.pts.forEach(([t, v], j) => j ? ctx.lineTo(X(t), Y(v)) : ctx.moveTo(X(t), Y(v))); ctx.stroke();
+        ctx.fillStyle = cols[i]; s.pts.forEach(([t, v]) => { ctx.beginPath(); ctx.arc(X(t), Y(v), 5, 0, 7); ctx.fill(); });
+      });
+      SUB.forEach((s, i) => { ctx.fillStyle = cols[i]; ctx.fillRect(R - 40 - i * 110, T + 18, 26, 10); txt(ctx, `المادة ${s.k}`, R - 50 - i * 110, T + 6, { size: 19, weight: 700 }); });
+      if (done) txt(ctx, 'أيّ المادتين نقية؟', W - 24, H - 135, { size: 21, color: '#c9d6de' });
+      sideP.userData.tex.needsUpdate = true;
+      sideBtns.visible = done;
+    }
+    const opts = SUB.map(s => button(`المادة ${s.k} نقية`, .2, .05, () => {
+      if (answered) return; const ok = s.pure; answered = ok; (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة' : 'حاول مرة أخرى', ok ? 'المادة A نقية: يحتوي منحنى تبريدها على جزء أفقي عند 69°C، أي أنها تتجمد عند درجة حرارة محددة. أما المادة B فتتجمد على مدى من درجات الحرارة، وهذا دليل على أنها مخلوط.\nسؤال الكتاب ٢: كيف يمكنك تحسين إجراءاتك؟ مثلًا: حرّك المادة باستمرار، واقرأ ميزان الحرارة على مستوى العين، وسجّل القراءات على فترات أقصر.' : 'ابحث عن المنحنى الذي يحتوي على جزء أفقي (درجة حرارة ثابتة) أثناء التجمد.', st.tag);
+    }, { bg: '#3b4b57' }));
+    st.showSide = () => { side.visible = true; sideBtns.clear(); opts.forEach((b, i) => { b.position.set(.12 - i * .24, -.3, 0); sideBtns.add(b); }); drawGraph(); };
+    const bRun = button('ابدأ التبريد', .2, .062, start, { bg: '#1f9d6b' });
+    const bReset = button('إعادة', .2, .062, () => { if (running) return; reset(); st.enter(); }, { bg: '#5a6772' });
+    layoutRow(st.consoleG, [bRun, bReset]);
+    st.exit = () => { if (running) { running = false; } };
+    reset();
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: رسم منحنيي تبريد لمادتين مختلفتين A و B ومعرفة أيهما مادة نقية.\nالأنبوبان في الحمّام المائي الساخن والمادتان منصهرتان. اضغط «ابدأ التبريد» لنقلهما إلى الحامل وتسجيل درجة الحرارة كل دقيقة (الزمن مُسرّع).\nراقب نموذج الجسيمات فوق كل أنبوب أثناء التجمد.\nالسلامة: ضع النظارة الواقية وارتدِ معطف المختبر.', this.tag);
+  },
+});
+
+// ===== المحطة ٢: الكروماتوجرافيا =====
+const DYES = [
+  { k: 'E102', n: 'تارترازين', c: '#f2c500', rf: { w: .78, e: .40 } },
+  { k: 'E110', n: 'أصفر غروب الشمس', c: '#f07800', rf: { w: .57, e: .55 } },
+  { k: 'E127', n: 'إيريثروزين', c: '#e8457a', rf: { w: .30, e: .70 } },
+  { k: 'E133', n: 'أزرق لامع', c: '#1e5bd8', rf: { w: .93, e: .22 } },
+];
+const MIXES = [[['E102', 'E133'], 'شراب أخضر'], [['E110', 'E127'], 'حلوى حمراء'], [['E102', 'E110', 'E133'], 'هلام بنكهة التفاح'], [['E102', 'E127'], 'عصير برتقالي'], [['E127', 'E133'], 'حلوى بنفسجية']];
+makeStation({
+  key: 'chrom', title: 'استقصاء ملونات الطعام بالكروماتوجرافيا', tag: 'النشاط ١-٥',
+  build(st) {
+    const g = st.group;
+    const CX = -0.08, CZ = -0.9, PW = .12, PH = .22, BASE = 2, WATER = 1, FRONT_MAX = 18; // سم
+    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(.09, .088, .26, 36, 1, true), glassMat()); beaker.position.set(CX, BENCH_Y + .13, CZ); g.add(beaker);
+    const wM = mat(0xbfe3ff, .45); const water = new THREE.Mesh(new THREE.CylinderGeometry(.086, .084, .01, 36), wM); water.position.set(CX, BENCH_Y + .005, CZ); g.add(water);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .26, 12), mat(0xdff1ff, .6)); rod.rotation.z = Math.PI / 2; rod.position.set(CX, BENCH_Y + .265, CZ); g.add(rod);
+    const clips = [-.05, .05].map(x => { const c = new THREE.Mesh(new THREE.BoxGeometry(.012, .02, .012), mat(0x888888)); c.position.set(CX + x, BENCH_Y + .255, CZ); g.add(c); return c; });
+    const paper = canvasPlane(PW, PH, 2600); paper.material.side = THREE.DoubleSide; paper.material.transparent = false;
+    const paperPos = new THREE.Vector3(CX, BENCH_Y + .255 - PH / 2, CZ), paperOut = new THREE.Vector3(CX + .32, BENCH_Y + .215, CZ + .1);
+    paper.position.copy(paperOut); paper.scale.setScalar(1.8); g.add(paper);
+    const cmToPx = paper.userData.canvas.height / 22;
+    let solvent = 'w', mix = MIXES[0], front = BASE, running = false, done = false, inBeaker = false, answered = false;
+    const measured = new Set();
+    const lanes = () => [{ k: 'X', n: `العينة X (${mix[1]})`, comps: mix[0].map(k => DYES.find(d => d.k === k)) }, ...DYES.map(d => ({ k: d.k, n: `${d.k} ${d.n}`, comps: [d] }))];
+    const laneU = i => .12 + i * .19;
+    function mixColor(comps) { const c = new THREE.Color(0, 0, 0); comps.forEach(d => c.add(new THREE.Color(d.c))); c.multiplyScalar(1 / comps.length); return '#' + c.getHexString(); }
+    function drawPaper() {
+      const { ctx, canvas: c } = paper.userData; const W = c.width, H = c.height, y = cm => H - cm * cmToPx;
+      ctx.fillStyle = '#fbfaf4'; ctx.fillRect(0, 0, W, H);
+      if (front > BASE - 1) { ctx.fillStyle = solvent === 'w' ? 'rgba(140,180,215,.25)' : 'rgba(200,190,140,.22)'; ctx.fillRect(0, y(front), W, H - y(front)); }
+      ctx.strokeStyle = '#777'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, y(BASE)); ctx.lineTo(W - 8, y(BASE)); ctx.stroke();
+      if (done) { ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(8, y(front)); ctx.lineTo(W - 8, y(front)); ctx.stroke(); ctx.setLineDash([]); ctx.font = `700 16px ${FONT}`; ctx.fillStyle = '#555'; ctx.textAlign = 'left'; ctx.direction = 'rtl'; ctx.fillText('جبهة المذيب', 10, y(front) - 20); }
+      lanes().forEach((ln, i) => {
+        const x = laneU(i) * W;
+        ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.font = `700 ${ln.k === 'X' ? 22 : 15}px ${FONT}`; ctx.fillStyle = '#666'; ctx.fillText(ln.k, x, y(BASE) + 20);
+        ctx.strokeStyle = '#666'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 5, y(BASE) - 5); ctx.lineTo(x + 5, y(BASE) + 5); ctx.moveTo(x + 5, y(BASE) - 5); ctx.lineTo(x - 5, y(BASE) + 5); ctx.stroke();
+        if (front <= BASE + .05) { ctx.fillStyle = mixColor(ln.comps); ctx.beginPath(); ctx.arc(x, y(BASE), .35 * cmToPx, 0, 7); ctx.fill(); return; }
+        ln.comps.forEach(d => {
+          const dist = d.rf[solvent] * (front - BASE), cy = y(BASE + dist), r = (.35 + dist * .03) * cmToPx;
+          ctx.fillStyle = d.c; ctx.globalAlpha = .85; ctx.beginPath(); ctx.ellipse(x, cy, r * .9, r * 1.25, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+          if (done && measured.has(i)) { ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + r + 6, cy); ctx.lineTo(x + r + 18, cy); ctx.stroke(); }
+        });
+      });
+      paper.userData.tex.needsUpdate = true;
+    }
+    clickable(paper, h => {
+      if (!done) { beep(500); setInfo('الورقة', running ? 'انتظر حتى يقترب المذيب من أعلى الورقة.' : 'اضغط «ابدأ» لوضع الورقة في الكأس.', st.tag); return; }
+      const u = h?.uv ? h.uv.x : .5; let best = 0; lanes().forEach((_, i) => { if (Math.abs(laneU(i) - u) < Math.abs(laneU(best) - u)) best = i; });
+      measured.add(best); beep(700); drawPaper(); drawTable();
+      const ln = lanes()[best], df = front - BASE;
+      setInfo(`قياس ${ln.k}`, `المسافة التي قطعها المذيب = ${fmt(df)} سم.\n` + ln.comps.map(d => `بقعة (${d.k}): قطعت ${fmt(d.rf[solvent] * df)} سم، إذن \u2066Rf = ${fmt(d.rf[solvent] * df)} ÷ ${fmt(df)} = ${fmt(d.rf[solvent], 2)}\u2069`).join('\n') + (ln.comps.length > 1 ? `\nانفصلت العينة X إلى ${ln.comps.length} بقع، إذن هي مخلوط.` : ''), st.tag);
+    });
+    function start() {
+      if (running) return; running = true; done = false; measured.clear(); front = BASE - 1.01; answered = false;
+      guessBtns.forEach(b => b.userData.set({ active: false })); guess = {};
+      wM.color.set(solvent === 'w' ? 0xbfe3ff : 0xe8e2c4);
+      drawPaper(); drawTable(); beep(520);
+      tween(1.2, t => { paper.position.lerpVectors(paperOut, paperPos, ease(t)); paper.scale.setScalar(1.8 - .8 * ease(t)); }, () => {
+        inBeaker = true; front = WATER;
+        setInfo('يصعد المذيب في الورقة…', 'يرتفع المذيب في الورقة بالخاصية الشعرية حاملًا معه الملونات. المادة الأكثر ذوبانًا في المذيب تتحرك أسرع وتقطع مسافة أكبر.\nلاحظ أن خط البداية أعلى من مستوى المذيب، فلا تذوب البقع في الكأس.', st.tag);
+        tween(9, t => { front = WATER + (FRONT_MAX - WATER) * (1 - (1 - t) ** 1.6); drawPaper(); }, () => {
+          tween(1, t => { paper.position.lerpVectors(paperPos, paperOut, ease(t)); paper.scale.setScalar(1 + .8 * ease(t)); }, () => {
+            running = false; done = true; inBeaker = false; drawPaper(); drawTable(); good();
+            setInfo('اكتملت عملية الفصل', 'أُخرجت الورقة قبل وصول المذيب إلى طرفها العلوي، وحُدّد خط جبهة المذيب بقلم رصاص.\nانقر على الورقة فوق كل عمود لقياس المسافات وحساب Rf:\nRf = المسافة التي قطعتها المادة ÷ المسافة التي قطعها المذيب\nثم حدد في اللوحة على يمينك الملونات الموجودة في العينة X.', st.tag);
+          });
+        });
+      });
+    }
+    function drawTable() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, `قيم Rf (المذيب: ${solvent === 'w' ? 'الماء' : 'الإيثانول'})`, W - 26, 14, { size: 30, weight: 700 });
+      let y = 72;
+      lanes().forEach((ln, i) => {
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(20, y, W - 40, 62);
+        txt(ctx, ln.n, W - 30, y + 14, { size: 20, weight: 700, color: ln.k === 'X' ? '#ffc78a' : '#fff', maxW: 300 });
+        const vals = measured.has(i) ? ln.comps.map(d => d.rf[solvent].toFixed(2)).join('  ،  ') : '— انقر على الورقة —';
+        ctx.direction = 'ltr'; ctx.textAlign = 'left'; ctx.font = `700 21px ${FONT}`; ctx.fillStyle = measured.has(i) ? '#7ee2b8' : '#7d8e99'; ctx.fillText(vals, 36, y + 18);
+        y += 66;
+      });
+      txt(ctx, 'ما الملونات الموجودة في العينة X؟ اختر ثم «تحقّق».', W - 26, H - 140, { size: 20, color: '#c9d6de' });
+      sideP.userData.tex.needsUpdate = true;
+      sideBtns.visible = done;
+    }
+    let guess = {};
+    const guessBtns = DYES.map(d => { const b = button(d.k, .12, .05, () => { guess[d.k] = !guess[d.k]; b.userData.set({ active: guess[d.k] }); beep(600); }, { bg: '#3b4b57' }); return b; });
+    const check = button('تحقّق', .12, .05, () => {
+      if (measured.size < 2) { bad(); setInfo('قِس أولًا', 'انقر على الورقة فوق عمود العينة X وعلى أعمدة الملونات لمقارنة قيم Rf قبل الإجابة.', st.tag); return; }
+      const ok = DYES.every(d => !!guess[d.k] === mix[0].includes(d.k)); (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة!' : 'راجع قيم Rf', ok ? `تحتوي العينة X (${mix[1]}) على: ${mix[0].join(' و ')}. كل بقعة في عمود X لها قيمة Rf نفسها لأحد الملونات المعروفة وعلى الارتفاع نفسه.\nجرّب المذيب الآخر: هل تتغير قيم Rf؟` : 'قارن ارتفاع كل بقعة في عمود X وقيمة Rf لها بالملونات المعروفة. البقع التي لها قيمة Rf نفسها هي المادة نفسها.', st.tag);
+    }, { bg: '#1f9d6b' });
+    st.showSide = () => { side.visible = true; sideBtns.clear(); [...guessBtns, check].forEach((b, i) => { b.position.set(.28 - i * .14, -.29, 0); sideBtns.add(b); }); drawTable(); };
+    const sBtns = [];
+    const setSolvent = s => { if (running) return; solvent = s; sBtns.forEach(b => b.userData.set({ active: b.userData.s === s })); front = BASE; done = false; measured.clear(); wM.color.set(s === 'w' ? 0xbfe3ff : 0xe8e2c4); drawPaper(); drawTable(); beep(600); setInfo(`المذيب: ${s === 'w' ? 'الماء' : 'الإيثانول'}`, s === 'e' ? 'الإيثانول مذيب عضوي يتبخر بسهولة، لذلك يُغطّى الكأس أثناء التجربة. وهو قابل للاشتعال: أبعده عن اللهب.\nاضغط «ابدأ» لتكرار التجربة ومقارنة قيم Rf.' : 'اضغط «ابدأ» لوضع الورقة في الكأس.', st.tag); };
+    const bW = button('المذيب: الماء', .18, .062, () => setSolvent('w'), { bg: '#3b4b57' }); bW.userData.s = 'w';
+    const bE = button('المذيب: الإيثانول', .18, .062, () => setSolvent('e'), { bg: '#3b4b57' }); bE.userData.s = 'e';
+    sBtns.push(bW, bE); bW.userData.set({ active: true });
+    const bRun = button('ابدأ', .14, .062, start, { bg: '#1f9d6b' });
+    const bNew = button('عينة X جديدة', .18, .062, () => { if (running) return; let m; do m = MIXES[Math.floor(Math.random() * MIXES.length)]; while (m === mix); mix = m; front = BASE; done = false; measured.clear(); drawPaper(); drawTable(); beep(520); setInfo('عينة جديدة', `العينة X الآن مأخوذة من ${mix[1]}. اضغط «ابدأ».`, st.tag); }, { bg: '#a0501a' });
+    layoutRow(st.consoleG, [bRun, bW, bE, bNew], .18);
+    drawPaper();
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: معرفة هل ملون الطعام مادة نقية أم مخلوط من عدة صبغات.\nعلى ورقة الكروماتوجرافيا خط مرسوم بقلم رصاص على بُعد 2 سم من الحافة، وعليه بقعة من العينة X وبقع من أربعة ملونات معروفة.\nاضغط «ابدأ» لتعليق الورقة في الكأس وراقب صعود المذيب.\nالسلامة: النظارة الواقية ومعطف المختبر والقفازان.', this.tag);
+  },
+});
+
+// ===== المحطة ٣: الفلزات واللافلزات =====
+const ELS = [
+  { n: 'المغنيسيوم', s: 'Mg', metal: 1, cond: 1, color: 0xd9dde2, shape: 'ribbon', look: 'لامع فضي' },
+  { n: 'الخارصين', s: 'Zn', metal: 1, cond: 1, color: 0xaab6c0, shape: 'plate', look: 'لامع رمادي مزرق' },
+  { n: 'الحديد', s: 'Fe', metal: 1, cond: 1, color: 0x7d8388, shape: 'rod', look: 'لامع رمادي' },
+  { n: 'النحاس', s: 'Cu', metal: 1, cond: 1, color: 0xc87533, shape: 'rod', look: 'لامع بني محمر' },
+  { n: 'الكبريت', s: 'S', metal: 0, cond: 0, color: 0xf2d22e, shape: 'lump', look: 'باهت أصفر' },
+  { n: 'الجرافيت (رصاص القلم)', s: 'C', metal: 0, cond: 1, color: 0x34383c, shape: 'hex', look: 'رمادي داكن' },
+];
+makeStation({
+  key: 'metal', title: 'اختبار الفلزات واللافلزات', tag: 'النشاط ٣-١',
+  build(st) {
+    const g = st.group;
+    const TZ = -0.86, TY = BENCH_Y + .035;
+    const batt = new THREE.Mesh(new THREE.BoxGeometry(.14, .07, .08), mat(0x23313a)); batt.position.set(-0.36, BENCH_Y + .035, -1.0); g.add(batt);
+    const bl = label3D('بطارية', .1, .03, { size: 18 }); bl.position.set(-0.36, BENCH_Y + .1, -0.955); g.add(bl);
+    [[-.4, 0xd62828], [-.32, 0x222222]].forEach(([x, c]) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .015, 12), mat(c)); t.position.set(x, BENCH_Y + .077, -1.0); g.add(t); });
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, .04, 20), mat(0x222222)); sock.position.set(0.05, BENCH_Y + .02, -1.02); g.add(sock);
+    const bulbM = new THREE.MeshStandardMaterial({ color: 0xfff6d8, transparent: true, opacity: .55, emissive: 0xffd36b, emissiveIntensity: 0, roughness: .1 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.035, 24, 16), bulbM); bulb.position.set(0.05, BENCH_Y + .075, -1.02); g.add(bulb);
+    const glow = new THREE.PointLight(0xffd36b, 0, .8); glow.position.copy(bulb.position); g.add(glow);
+    const ml = label3D('مصباح', .08, .03, { size: 18 }); ml.position.set(0.05, BENCH_Y + .14, -1.02); g.add(ml);
+    const clipL = new THREE.Mesh(new THREE.BoxGeometry(.03, .015, .02), mat(0x222222)); clipL.position.set(-.075, TY, TZ); g.add(clipL);
+    const clipR = new THREE.Mesh(new THREE.BoxGeometry(.03, .015, .02), mat(0xd62828)); clipR.position.set(.075, TY, TZ); g.add(clipR);
+    g.add(tubeBetween([[-.4, BENCH_Y + .085, -1.0], [-.45, BENCH_Y + .1, -.9], [-.2, BENCH_Y + .01, -.86], [-.09, TY, TZ]], .003, 0x1d1d1d));
+    g.add(tubeBetween([[-.32, BENCH_Y + .085, -1.0], [-.15, BENCH_Y + .06, -1.05], [.02, BENCH_Y + .02, -1.02]], .003, 0xb02020));
+    g.add(tubeBetween([[.08, BENCH_Y + .02, -1.02], [.2, BENCH_Y + .01, -.95], [.09, TY, TZ]], .003, 0xb02020));
+    const hammer = new THREE.Group(); g.add(hammer); hammer.visible = false;
+    { const head = new THREE.Mesh(new THREE.BoxGeometry(.07, .03, .03), mat(0x555a60, 1, { metalness: .5 })); hammer.add(head); const hd = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .16, 10), mat(0x8a5a36)); hd.position.y = .09; hammer.add(hd); }
+    let cur = null, busy = false;
+    const rec = ELS.map(() => ({}));
+    ELS.forEach((e, i) => {
+      const o = new THREE.Group(); g.add(o); e.obj = o;
+      const m = mat(e.color, 1, { metalness: e.metal ? .45 : 0, roughness: e.metal ? .3 : .85 }); e.m = m;
+      let mesh;
+      if (e.shape === 'ribbon') mesh = new THREE.Mesh(new THREE.BoxGeometry(.13, .003, .012), m);
+      else if (e.shape === 'plate') mesh = new THREE.Mesh(new THREE.BoxGeometry(.13, .005, .025), m);
+      else if (e.shape === 'rod') { mesh = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, .13, 12), m); mesh.rotation.z = Math.PI / 2; }
+      else if (e.shape === 'hex') { mesh = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .13, 6), m); mesh.rotation.z = Math.PI / 2; }
+      else { mesh = new THREE.Group(); [[-.04, 0], [0, .004], [.04, -.002]].forEach(([x, y]) => { const l = new THREE.Mesh(new THREE.DodecahedronGeometry(.018), m); l.position.set(x, y, 0); l.scale.set(1.4, .8, 1); mesh.add(l); }); }
+      o.add(mesh); e.mesh = mesh;
+      e.frags = new THREE.Group(); e.frags.visible = false; o.add(e.frags);
+      for (let k = 0; k < 7; k++) { const f = new THREE.Mesh(new THREE.TetrahedronGeometry(.007 + Math.random() * .006), m); f.position.set((Math.random() - .5) * .14, 0, (Math.random() - .5) * .05); f.rotation.set(Math.random() * 3, Math.random() * 3, 0); e.frags.add(f); }
+      e.home = new THREE.Vector3(0.32 + (i % 3) * .17, BENCH_Y + .012, -0.98 + Math.floor(i / 3) * .16);
+      o.position.copy(e.home);
+      const lab = label3D(`${e.n.split(' ')[0]} ${e.s}`, .15, .035, { size: 19 }); lab.position.set(0, .045, .02); o.add(lab);
+      o.add(proxy(new THREE.BoxGeometry(.15, .06, .06), () => selectEl(e, i), o));
+    });
+    const TEST = new THREE.Vector3(0, TY + .004, TZ);
+    function setBulb(on) { bulbM.emissiveIntensity = on ? 2.2 : 0; glow.intensity = on ? 1.5 : 0; }
+    function selectEl(e, i) {
+      if (busy) return;
+      if (cur === e) { testCond(); return; }
+      busy = true; setBulb(false); beep(560);
+      const prev = cur; cur = e;
+      if (prev) { const a = prev.obj.position.clone(); tween(.6, t => prev.obj.position.lerpVectors(a, prev.home, ease(t))); }
+      const a = e.obj.position.clone();
+      tween(.8, t => { e.obj.position.lerpVectors(a, TEST, ease(t)); e.obj.position.y += Math.sin(t * Math.PI) * .08; }, () => { busy = false; testCond(); });
+    }
+    function testCond() {
+      const e = cur, i = ELS.indexOf(e);
+      if (e.broken) { bad(); setInfo('العينة مكسّرة', 'تفتّتت هذه العينة عند الطرق، فلا يمكن وصلها بالدائرة. اضغط «إعادة الضبط» للحصول على عينة جديدة.', st.tag); return; }
+      rec[i].cond = e.cond; rec[i].look = e.look; setBulb(e.cond); (e.cond ? good : () => beep(300, .2))(); drawTable();
+      setInfo(`${e.n} في الدائرة`, (e.cond ? 'أضاء المصباح: العينة موصلة للكهرباء.' : 'لم يضئ المصباح: العينة عازلة (لا توصل الكهرباء).') + `\nالمظهر: ${e.look}.\nالخطوة التالية: اضغط «اطرق العينة» لاختبار قابليتها للطرق، ثم صنّفها من اللوحة على يمينك.` + (e.s === 'C' ? '\nانتبه: الجرافيت استثناء! هو لافلز لكنه يوصل الكهرباء.' : ''), st.tag);
+    }
+    function hit() {
+      if (busy) return;
+      if (!cur) { bad(); setInfo('اختر عينة أولًا', 'انقر على إحدى العينات على يمين الطاولة لوضعها بين الملقطين.', st.tag); return; }
+      const e = cur, i = ELS.indexOf(e); if (e.broken || e.flat) return;
+      busy = true; hammer.visible = true; setBulb(false);
+      tween(.5, t => { hammer.position.set(TEST.x, TEST.y + .22 - .19 * ease(t), TEST.z); hammer.rotation.z = (1 - t) * .5; }, () => {
+        beep(120, .15, 'square', .08);
+        if (e.metal) { e.flat = true; e.mesh.scale.set(1.08, .45, 1.6); rec[i].ham = 'ينبسط'; }
+        else { e.broken = true; e.mesh.visible = false; e.frags.visible = true; rec[i].ham = 'يتفتّت'; setBulb(false); }
+        tween(.4, t => hammer.position.y = TEST.y + .03 + .2 * t, () => { hammer.visible = false; busy = false; });
+        drawTable();
+        setInfo(`طرق ${e.n}`, e.metal ? 'انبسطت العينة ولم تنكسر: الفلزات قابلة للطرق والتشكيل (ويمكن سحبها في هيئة أسلاك).' : 'تفتّتت العينة: معظم اللافلزات هشّة في الحالة الصلبة.', st.tag);
+      });
+    }
+    function classify(isMetal) {
+      if (!cur) { bad(); return; }
+      const i = ELS.indexOf(cur);
+      if (rec[i].cond === undefined) { bad(); setInfo('اختبر أولًا', 'اختبر توصيل العينة للكهرباء قبل أن تصنفها.', st.tag); return; }
+      const ok = !!cur.metal === isMetal; rec[i].cls = ok ? (isMetal ? 'فلز' : 'لافلز') : rec[i].cls; (ok ? good : bad)(); drawTable();
+      setInfo(ok ? 'تصنيف صحيح' : 'تصنيف غير صحيح', ok ? `${cur.n} ${isMetal ? 'فلز' : 'لافلز'}.` + (cur.s === 'C' ? ' مع أنه يوصل الكهرباء، فالجرافيت لافلز: سطحه ليس لامعًا كالفلزات، وهو هشّ يتفتت عند الطرق.' : '') : 'راجع نتائجك: هل يوصل الكهرباء؟ هل سطحه لامع؟ هل ينبسط عند الطرق أم يتفتت؟' + (cur.s === 'C' ? ' (تلميح: التوصيل وحده لا يكفي دائمًا).' : ''), st.tag);
+      if (rec.every(r => r.cls)) setTimeout(() => { good(); setInfo('أحسنت! صنّفت جميع العينات', 'سؤال الكتاب: ما الميزة المشتركة في التركيب البنائي للعينات التي توصل الكهرباء؟\nالفلزات تحتوي على إلكترونات حرة الحركة تنقل التيار الكهربائي. والجرافيت يحتوي أيضًا على إلكترونات حرة بين طبقاته، لذلك يوصل الكهرباء رغم أنه لافلز.', st.tag); }, 1800);
+    }
+    function drawTable() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'جدول النتائج', W - 26, 14, { size: 32, weight: 700 });
+      const cols = ['العنصر', 'المظهر', 'التوصيل', 'الطرق', 'التصنيف'], cx = [W - 30, W - 215, W - 300, W - 390, W - 480];
+      cols.forEach((c, j) => txt(ctx, c, cx[j], 70, { size: 19, weight: 700, color: '#9fb2bf' }));
+      ELS.forEach((e, i) => {
+        const y = 104 + i * 52, r = rec[i];
+        ctx.fillStyle = cur === e ? 'rgba(246,173,27,.25)' : i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(20, y, W - 40, 48);
+        txt(ctx, `${e.n.split(' ')[0]} ${e.s}`, cx[0], y + 10, { size: 19, weight: 700 });
+        txt(ctx, r.look ? (r.look.startsWith('لامع') ? 'لامع' : 'باهت') : '…', cx[1], y + 10, { size: 19 });
+        txt(ctx, r.cond === undefined ? '…' : r.cond ? 'موصل' : 'عازل', cx[2], y + 10, { size: 19, color: r.cond === undefined ? '#fff' : r.cond ? '#7ee2b8' : '#ff9a8a' });
+        txt(ctx, r.ham || '…', cx[3], y + 10, { size: 19 });
+        txt(ctx, r.cls || '…', cx[4], y + 10, { size: 19, weight: 700, color: '#f6ad1b' });
+      });
+      txt(ctx, 'صنّف العينة الموجودة في الدائرة:', W - 26, H - 130, { size: 20, color: '#c9d6de' });
+      sideP.userData.tex.needsUpdate = true;
+    }
+    const cls = [button('فلز', .18, .055, () => classify(true), { bg: '#2b6cb0' }), button('لافلز', .18, .055, () => classify(false), { bg: '#a0501a' })];
+    st.showSide = () => { side.visible = true; sideBtns.visible = true; sideBtns.clear(); cls.forEach((b, i) => { b.position.set(.11 - i * .22, -.29, 0); sideBtns.add(b); }); drawTable(); };
+    const bHit = button('اطرق العينة', .2, .062, hit, { bg: '#1f9d6b' });
+    const bReset = button('إعادة الضبط', .2, .062, () => { if (busy) return; cur = null; setBulb(false); ELS.forEach((e, i) => { rec[i] = {}; e.broken = e.flat = false; e.mesh.visible = true; e.mesh.scale.set(1, 1, 1); e.frags.visible = false; e.obj.position.copy(e.home); }); drawTable(); st.enter(); }, { bg: '#5a6772' });
+    layoutRow(st.consoleG, [bHit, bReset]);
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: التمييز بين الفلزات واللافلزات. التوصيل الكهربائي هو الاختبار الرئيسي.\nالخطوة ١: انقر على عينة من العينات على يمين الطاولة لوضعها بين ملقطي الدائرة الكهربائية وراقب المصباح.\nالخطوة ٢: اضغط «اطرق العينة» لاختبار قابليتها للطرق.\nالخطوة ٣: صنّف العينة (فلز / لافلز) من اللوحة على يمينك.', this.tag);
+  },
+});
+
+// ===== المحطة ٤: نمذجة الرابطة التساهمية =====
+const ATOM = { H: [0xf4f4f4, .02], C: [0x2b2b2b, .03], O: [0xe03131, .03], N: [0x3b6fe0, .03], Cl: [0x37b24d, .034] };
+const MOLS = [
+  { n: 'الهيدروجين', f: 'H₂', a: [['H', -.37, 0, 0, 0, 0], ['H', .37, 0, 0, 1, 0]], b: [[0, 1, 1]] },
+  { n: 'الكلور', f: 'Cl₂', a: [['Cl', -1, 0, 0, 0, 0], ['Cl', 1, 0, 0, 1, 0]], b: [[0, 1, 1]] },
+  { n: 'الأكسجين', f: 'O₂', a: [['O', -.6, 0, 0, 0, 0], ['O', .6, 0, 0, 1, 0]], b: [[0, 1, 2]] },
+  { n: 'النيتروجين', f: 'N₂', a: [['N', -.55, 0, 0, 0, 0], ['N', .55, 0, 0, 1, 0]], b: [[0, 1, 3]] },
+  { n: 'الماء', f: 'H₂O', a: [['H', -.76, -.59, 0, -1, 0], ['O', 0, 0, 0, 0, 0], ['H', .76, -.59, 0, 1, 0]], b: [[0, 1, 1], [1, 2, 1]] },
+  { n: 'كلوريد الهيدروجين', f: 'HCl', a: [['H', -.64, 0, 0, 0, 0], ['Cl', .64, 0, 0, 1, 0]], b: [[0, 1, 1]] },
+  { n: 'الأمونيا', f: 'NH₃', a: [['N', 0, .12, 0, 0, 0], ['H', -.81, -.27, -.47, -1, 0], ['H', .81, -.27, -.47, 1, 0], ['H', 0, -.27, .94, 0, 1]], b: [[0, 1, 1], [0, 2, 1], [0, 3, 1]] },
+  { n: 'الميثان', f: 'CH₄', a: [['C', 0, 0, 0, 0, 0], ['H', -.63, -.63, .63, -1, 0], ['H', .63, .63, .63, 1, 0], ['H', -.63, .63, -.63, 0, -1], ['H', .63, -.63, -.63, 0, 1]], b: [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1]] },
+  { n: 'الإيثين', f: 'C₂H₄', a: [['C', -.67, 0, 0, 0, 0], ['C', .67, 0, 0, 1, 0], ['H', -1.23, .92, 0, -.7, -.7], ['H', -1.23, -.92, 0, -.7, .7], ['H', 1.23, .92, 0, 1.7, -.7], ['H', 1.23, -.92, 0, 1.7, .7]], b: [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]] },
+  { n: 'ثاني أكسيد الكربون', f: 'CO₂', a: [['O', -1.16, 0, 0, -1, 0], ['C', 0, 0, 0, 0, 0], ['O', 1.16, 0, 0, 1, 0]], b: [[0, 1, 2], [1, 2, 2]] },
+  { n: 'الإيثانول', f: 'C₂H₅OH', a: [['C', -1.2, -.25, 0, 0, 0], ['C', .2, .35, 0, 1, 0], ['O', 1.2, -.6, 0, 2, 0], ['H', 2.0, -.1, 0, 3, 0], ['H', -1.25, -1.33, 0, -1, 0], ['H', -1.75, .1, .88, 0, -1], ['H', -1.75, .1, -.88, 0, 1], ['H', .3, 1.0, .88, 1, -1], ['H', .3, 1.0, -.88, 1, 1]], b: [[0, 1, 1], [1, 2, 1], [2, 3, 1], [0, 4, 1], [0, 5, 1], [0, 6, 1], [1, 7, 1], [1, 8, 1]] },
+  { n: 'حمض الإيثانويك', f: 'CH₃COOH', a: [['C', -1.3, 0, 0, 0, 0], ['C', .2, 0, 0, 1, 0], ['O', .85, 1.05, 0, 1, -1], ['O', .85, -1.15, 0, 2, 0], ['H', 1.8, -1.0, 0, 3, 0], ['H', -1.65, 1.0, 0, -1, 0], ['H', -1.65, -.5, .87, 0, -1], ['H', -1.65, -.5, -.87, 0, 1]], b: [[0, 1, 1], [1, 2, 2], [1, 3, 1], [3, 4, 1], [0, 5, 1], [0, 6, 1], [0, 7, 1]] },
+];
+makeStation({
+  key: 'mol', title: 'نمذجة الرابطة في المركبات التساهمية', tag: 'النشاط ٤-١',
+  build(st) {
+    const g = st.group;
+    const holder = new THREE.Group(); holder.position.set(0, 1.24, -0.9); g.add(holder);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, .02, 40), mat(0x34495e)); base.position.set(0, BENCH_Y + .01, -0.9); g.add(base);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, .3, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: .07, side: THREE.DoubleSide, depthWrite: false })); beam.position.set(0, BENCH_Y + .17, -0.9); g.add(beam);
+        let mol = null, cur = 0, quiz = null, spin = true;
+    const up = new THREE.Vector3(0, 1, 0), zA = new THREE.Vector3(0, 0, 1);
+    function build(k) {
+      if (mol) holder.remove(mol);
+      mol = new THREE.Group(); holder.add(mol); cur = k;
+      const M = MOLS[k], ext = Math.max(...M.a.map(a => Math.hypot(a[1], a[2], a[3]))), sc = Math.min(.15, .17 / ext), P = M.a.map(a => new THREE.Vector3(a[1], a[2], a[3]).multiplyScalar(sc));
+      M.a.forEach((a, i) => { const [col, r] = ATOM[a[0]]; const s = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 28, 20), mat(col, 1, { roughness: .35 })); s.position.copy(P[i]); mol.add(s); });
+      M.bonds = M.b.map(([i, j, n]) => {
+        const grp = new THREE.Group(); mol.add(grp);
+        const d = P[j].clone().sub(P[i]), len = d.length(), dir = d.clone().normalize();
+        let perp = new THREE.Vector3().crossVectors(dir, zA); if (perp.length() < .1) perp.crossVectors(dir, up); perp.normalize();
+        const offs = n === 1 ? [0] : n === 2 ? [-.011, .011] : [-.015, 0, .015], r = n === 1 ? .007 : .0045;
+        const bm = mat(0xb9c4cc, 1, { roughness: .4 });
+        offs.forEach(o => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), bm); c.position.copy(P[i]).add(d.clone().multiplyScalar(.5)).addScaledVector(perp, o); c.quaternion.setFromUnitVectors(up, dir); grp.add(c); });
+        grp.userData.m = bm; return grp;
+      });
+      mol.scale.setScalar(.2); tween(.5, t => mol.scale.setScalar(.2 + .8 * ease(t)));
+      molBtns.forEach((b, i) => b.userData.set({ active: i === k }));
+    }
+    function draw2D(ctx, M, x0, y0, w, h) {
+      const xs = M.a.map(a => a[4]), ys = M.a.map(a => a[5]);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const sc = Math.min(w / (maxX - minX + 1.2), h / (maxY - minY + 1.2), 95);
+      const cx = x0 + w / 2 - (minX + maxX) / 2 * sc, cy = y0 + h / 2 - (minY + maxY) / 2 * sc;
+      const pt = i => [cx + M.a[i][4] * sc, cy + M.a[i][5] * sc];
+      ctx.strokeStyle = '#e8eef2'; ctx.lineWidth = 3;
+      M.b.forEach(([i, j, n], bi) => {
+        const [x1, y1] = pt(i), [x2, y2] = pt(j); const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = -uy, py = ux;
+        const offs = n === 1 ? [0] : n === 2 ? [-5, 5] : [-8, 0, 8];
+        ctx.strokeStyle = quiz && quiz.bi === bi ? '#f6ad1b' : '#e8eef2';
+        offs.forEach(o => { ctx.beginPath(); ctx.moveTo(x1 + ux * 22 + px * o, y1 + uy * 22 + py * o); ctx.lineTo(x2 - ux * 22 + px * o, y2 - uy * 22 + py * o); ctx.stroke(); });
+      });
+      M.a.forEach((a, i) => { const [x, y] = pt(i); ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 30px ${FONT}`; ctx.fillStyle = '#' + new THREE.Color(ATOM[a[0]][0] === 0x2b2b2b ? 0xbfc7cc : ATOM[a[0]][0]).getHexString(); ctx.fillText(a[0], x, y); });
+      ctx.textBaseline = 'top';
+    }
+    function drawSide() {
+      const M = MOLS[cur];
+      const { ctx, W, H } = sideClear();
+      txt(ctx, quiz ? 'اختبر نفسك' : M.n, W - 26, 14, { size: 32, weight: 700 });
+      ctx.direction = 'ltr'; ctx.textAlign = 'left'; ctx.font = `700 34px ${FONT}`; ctx.fillStyle = '#f6ad1b'; ctx.fillText(M.f, 30, 18);
+      txt(ctx, 'التركيب البنائي:', W - 26, 70, { size: 20, color: '#9fb2bf' });
+      ctx.fillStyle = 'rgba(255,255,255,.06)'; rr(ctx, 30, 100, W - 60, 230, 16); ctx.fill();
+      draw2D(ctx, M, 40, 105, W - 80, 220);
+      if (quiz) {
+        txt(ctx, `في جزيء ${M.n}: ما نوع الرابطة المضاءة باللون البرتقالي في النموذج وفي الرسم؟`, W - 26, 350, { size: 22, maxW: W - 50 });
+      } else {
+        const cnt = [0, 0, 0, 0]; M.b.forEach(b => cnt[b[2]]++);
+        const pairs = M.b.reduce((s, b) => s + b[2], 0);
+        let y = 340;
+        [['روابط أحادية', 1], ['روابط ثنائية', 2], ['روابط ثلاثية', 3]].forEach(([l, n]) => { if (cnt[n]) { txt(ctx, `${l}: ${cnt[n]}`, W - 30, y, { size: 22, weight: 700 }); y += 30; } });
+        txt(ctx, `أزواج الإلكترونات المشتركة: ${pairs}`, W - 30, y, { size: 22, color: '#7ee2b8' }); y += 36;
+        txt(ctx, 'كل خط في التركيب البنائي يمثل زوجًا مشتركًا من الإلكترونات.', W - 30, y, { size: 17, color: '#c9d6de', maxW: W - 60 });
+      }
+      let lx = W - 30; ctx.textBaseline = 'top';
+      if (!quiz) Object.entries({ H: 'هيدروجين', C: 'كربون', O: 'أكسجين', N: 'نيتروجين', Cl: 'كلور' }).forEach(([k, n]) => { ctx.fillStyle = '#' + new THREE.Color(ATOM[k][0]).getHexString(); ctx.beginPath(); ctx.arc(lx - 10, H - 40, 10, 0, 7); ctx.fill(); ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.stroke(); txt(ctx, n, lx - 26, H - 54, { size: 17 }); lx -= 112; });
+      sideP.userData.tex.needsUpdate = true;
+      sideBtns.visible = !!quiz;
+    }
+    function show(k) { quiz = null; build(k); drawSide(); beep(620);
+      const M = MOLS[k], c2 = M.b.some(b => b[2] === 2), c3 = M.b.some(b => b[2] === 3);
+      setInfo(`${M.n} ${M.f}`, (c3 ? 'يحتوي هذا الجزيء على رابطة ثلاثية: تشترك الذرتان في ثلاثة أزواج من الإلكترونات.' : c2 ? 'يحتوي هذا الجزيء على رابطة ثنائية واحدة على الأقل: تشترك الذرتان في زوجين من الإلكترونات.' : 'جميع الروابط في هذا الجزيء أحادية: تشترك كل ذرتين في زوج واحد من الإلكترونات.') + '\nانقر على النموذج لإيقاف الدوران أو تشغيله. قارن النموذج ثلاثي الأبعاد بالتركيب البنائي على يمينك، وارسمه في جدول الكتاب.', st.tag); }
+    function newQuiz() {
+      const pool = [2, 3, 4, 6, 7, 8, 9, 11, 10];
+      const k = pool[Math.floor(Math.random() * pool.length)]; build(k);
+      const M = MOLS[k]; const heavy = M.b.map((b, i) => [b, i]).filter(([b]) => M.a[b[0]][0] !== 'H' && M.a[b[1]][0] !== 'H');
+      const pickFrom = heavy.length && Math.random() < .8 ? heavy : M.b.map((b, i) => [b, i]);
+      const [b, bi] = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+      quiz = { bi, n: b[2], done: false };
+      M.bonds[bi].userData.m.color.set(0xf6ad1b); M.bonds[bi].userData.m.emissive = new THREE.Color(0xf6ad1b); M.bonds[bi].userData.m.emissiveIntensity = .6;
+      drawSide(); beep(520);
+      setInfo('اختبر نفسك', `انظر إلى نموذج ${M.n}. كم زوجًا من الإلكترونات تتشارك فيه الذرتان عند الرابطة المضاءة؟ أجب من اللوحة على يمينك.`, st.tag);
+    }
+    const ans = [['أحادية', 1], ['ثنائية', 2], ['ثلاثية', 3]].map(([l, n]) => button(l, .16, .05, () => {
+      if (!quiz || quiz.done) return; const ok = n === quiz.n; (ok ? good : bad)();
+      if (ok) quiz.done = true;
+      setInfo(ok ? 'إجابة صحيحة' : 'حاول مرة أخرى', ok ? `الرابطة ${l}: ${n === 1 ? 'زوج واحد' : n === 2 ? 'زوجان' : 'ثلاثة أزواج'} من الإلكترونات المشتركة. اضغط «اختبرني» لسؤال آخر.` : 'عُدّ الأعمدة التي تصل بين الذرتين في النموذج: كل عمود يمثل زوجًا مشتركًا من الإلكترونات.', st.tag);
+    }, { bg: '#3b4b57' }));
+    st.showSide = () => { side.visible = true; sideBtns.clear(); ans.forEach((b, i) => { b.position.set(.19 - i * .19, -.29, 0); sideBtns.add(b); }); drawSide(); };
+    holder.add(proxy(new THREE.SphereGeometry(.2, 12, 10), () => { spin = !spin; beep(spin ? 700 : 450); }, holder));
+    st.update = dt => { if (spin && mol) mol.rotation.y += dt * .5; };
+    const molBtns = MOLS.map((M, k) => button(M.f, .1, .05, () => show(k), { bg: '#2b6cb0' }));
+    const row1 = new THREE.Group(), row2 = new THREE.Group(), row3 = new THREE.Group();
+    row1.position.y = .06; row3.position.y = -.065;
+    layoutRow(row1, molBtns.slice(0, 6), .1, .05, .012); layoutRow(row2, molBtns.slice(6), .1, .05, .012);
+    const bQuiz = button('اختبرني', .2, .055, newQuiz, { bg: '#1f9d6b' });
+    layoutRow(row3, [bQuiz], .2);
+    st.consoleG.add(row1, row2, row3);
+    st.firstShow = () => show(cur);
+    build(0);
+  },
+  enter() {
+    this.showSide(); this.firstShow();
+    setInfo(this.title, 'هدف النشاط: تصميم نماذج جزيئية لبعض العناصر والمركّبات، مع التركيز على الروابط التساهمية الأحادية والثنائية والثلاثية.\nاختر جزيئًا من الأزرار على حافة الطاولة ليظهر نموذجه ثلاثي الأبعاد فوقها، وتركيبه البنائي على يمينك.\nاضغط «اختبرني» لتحديد نوع رابطة مضاءة.', this.tag);
+  },
+});
+
+// ===== المحطة ٥: سرعة التفاعل =====
+makeStation({
+  key: 'rate', title: 'العوامل المؤثرة على معدل سرعة التفاعل', tag: 'الأنشطة ٥-١ إلى ٥-٣',
+  build(st) {
+    const g = st.group;
+    const FX = -0.38, FZ = -0.9, VMAX = 60, TMAX = 120, REAL = 12;
+    const AREA = [['قطع كبيرة', 1], ['قطع صغيرة', 2.2], ['مسحوق', 6]], CONC = [['0.5 mol/L', .5], ['1 mol/L', 1], ['2 mol/L', 2]], TEMP = [['20°C', 20], ['30°C', 30], ['40°C', 40]];
+    let sel = { a: 0, c: 1, t: 0 };
+    // الدورق
+    const flask = new THREE.Group(); flask.position.set(FX, BENCH_Y, FZ); g.add(flask);
+    const fb = new THREE.Mesh(new THREE.CylinderGeometry(.022, .075, .13, 32, 1, true), glassMat()); fb.position.y = .065; flask.add(fb);
+    const fn = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .05, 24, 1, true), glassMat()); fn.position.y = .155; flask.add(fn);
+    const stop = new THREE.Mesh(new THREE.CylinderGeometry(.024, .02, .025, 20), mat(0xb03030)); stop.position.y = .185; flask.add(stop);
+    const acidM = mat(0xcfe9f7, .5); const acid = new THREE.Mesh(new THREE.CylinderGeometry(.055, .073, .05, 32), acidM); acid.position.y = .025; flask.add(acid);
+    const chips = new THREE.Group(); flask.add(chips);
+    const chipM = mat(0xeeeeea, 1, { roughness: .9 });
+    function makeChips() {
+      chips.clear();
+      const [n, r] = sel.a === 0 ? [5, .014] : sel.a === 1 ? [16, .008] : [140, .0025];
+      for (let i = 0; i < n; i++) { const c = new THREE.Mesh(new THREE.DodecahedronGeometry(r * (.8 + Math.random() * .4)), chipM); const ang = Math.random() * 7, rad = Math.sqrt(Math.random()) * .055; c.position.set(Math.cos(ang) * rad, r * .7, Math.sin(ang) * rad); c.rotation.set(Math.random() * 3, Math.random() * 3, 0); chips.add(c); }
+    }
+    // المحقن الغازي
+    const SY = BENCH_Y + .26, SX0 = -0.24, SL = .3;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, SL, 28, 1, true), glassMat()); barrel.rotation.z = Math.PI / 2; barrel.position.set(SX0 + SL / 2, SY, FZ); g.add(barrel);
+    const plunger = new THREE.Group(); g.add(plunger);
+    { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .012, 24), mat(0x333333)); pl.rotation.z = Math.PI / 2; plunger.add(pl); const pr = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, SL, 10), mat(0xdddddd, .8)); pr.rotation.z = Math.PI / 2; pr.position.x = SL / 2; plunger.add(pr); const hd = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .006, 24), mat(0x333333)); hd.rotation.z = Math.PI / 2; hd.position.x = SL; plunger.add(hd); }
+    const gasM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .12, depthWrite: false });
+    const gas = new THREE.Mesh(new THREE.CylinderGeometry(.019, .019, 1, 20), gasM); gas.rotation.z = Math.PI / 2; g.add(gas);
+    const scale = canvasPlane(SL, .03, 2000); scale.position.set(SX0 + SL / 2, SY - .04, FZ + .01); g.add(scale);
+    { const { ctx, canvas: c } = scale.userData; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = '#222'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.font = `700 22px ${FONT}`;
+      for (let v = 0; v <= 100; v += 5) { const x = (v / 100) * c.width * .92 + c.width * .02; ctx.fillRect(x - 1, 0, 2, v % 10 ? 14 : 26); if (v % 20 === 0) ctx.fillText(String(v), x, 34); } ctx.fillText('mL', c.width - 22, 34); scale.userData.tex.needsUpdate = true; }
+    const setV = V => { const x = (V / 100) * SL * .92 + SL * .02; plunger.position.set(SX0 + x, SY, FZ); gas.scale.y = Math.max(x, .001); gas.position.set(SX0 + x / 2, SY, FZ); };
+    const rodS = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .27, 10), mat(0x888888)); rodS.position.set(-0.1, BENCH_Y + .135, FZ - .05); g.add(rodS);
+    const clampS = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .06), mat(0x666666)); clampS.position.set(-0.1, SY, FZ - .025); g.add(clampS);
+    g.add(tubeBetween([[FX, BENCH_Y + .19, FZ], [FX, SY + .03, FZ], [FX + .06, SY, FZ], [SX0, SY, FZ]], .0035, 0xdfe6ea));
+    const readout = canvasPlane(.2, .08, 1600); readout.position.set(0.32, BENCH_Y + .1, -0.82); readout.rotation.x = -.35; g.add(readout);
+    const eq = label3D('CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂', .36, .04, { size: 20 }); eq.position.set(-0.2, BENCH_Y + .37, FZ); g.add(eq);
+    // الفقاعات
+    const bubbles = []; const bubM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7 });
+    for (let i = 0; i < 40; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.003, 8, 6), bubM); b.visible = false; flask.add(b); bubbles.push(b); }
+    const runs = []; let run = null, t = 0, acc = 0, runsMade = 0;
+    const COLS = ['#5aa9e6', '#e9a23b', '#7ee2b8', '#e8457a', '#b197fc'];
+    const kOf = s => .02 * AREA[s.a][1] * CONC[s.c][1] * Math.pow(2, (TEMP[s.t][1] - 20) / 10);
+    const Vof = (k, tt) => VMAX * (1 - Math.exp(-k * tt));
+    function drawReadout(V) {
+      const { ctx, canvas: c } = readout.userData; ctx.clearRect(0, 0, c.width, c.height); rr(ctx, 0, 0, c.width, c.height, 14); ctx.fillStyle = '#10181d'; ctx.fill();
+      txt(ctx, 'الزمن', c.width * .75, 8, { size: 22, color: '#9fb2bf', align: 'center' }); txt(ctx, 'حجم الغاز', c.width * .27, 8, { size: 22, color: '#9fb2bf', align: 'center' });
+      ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.font = `700 40px monospace`; ctx.fillStyle = '#7ee2b8';
+      ctx.fillText(`${Math.floor(t)} s`, c.width * .75, 56); ctx.fillText(`${V.toFixed(1)} mL`, c.width * .27, 56); readout.userData.tex.needsUpdate = true;
+    }
+    const desc = s => `${AREA[s.a][0]} · ${CONC[s.c][0]} · ${TEMP[s.t][0]}`;
+    function start() {
+      if (run) return;
+      if (runs.length >= 5) runs.shift();
+      run = { s: { ...sel }, k: kOf(sel), pts: [[0, 0]] };
+      run.col = COLS[runsMade++ % 5]; runs.push(run); t = 0; acc = 0; makeChips(); setV(0); drawGraph(); beep(520);
+      acidM.color.set(new THREE.Color(0xcfe9f7).lerp(new THREE.Color(0xffd8a8), sel.t / 2 * .5));
+      setInfo('بدأ التفاعل', `${desc(run.s)}\nأُضيف الحمض إلى الرخام وأُغلق الدورق بالسدادة. يُجمع غاز ثاني أكسيد الكربون في المحقن الغازي ويُقاس حجمه كل 10 ثوانٍ (الزمن مُسرّع).`, st.tag);
+    }
+        st.update = (dt, time) => {
+      if (run) {
+        t = Math.min(TMAX, t + dt * TMAX / REAL);
+        const V = Vof(run.k, t); setV(V); drawReadout(V);
+        if (t >= run.pts.length * 10) { run.pts.push([run.pts.length * 10, Vof(run.k, run.pts.length * 10) + (Math.random() - .5) * .6]); drawGraph(); }
+        const rate = run.k * (VMAX - V); acc += rate * dt * 3;
+        while (acc > 1) { acc--; const b = bubbles.find(b => !b.visible); if (!b) break; const c = chips.children[Math.floor(Math.random() * chips.children.length)]; b.position.copy(c.position); b.visible = true; }
+        chips.children.forEach(c => c.scale.setScalar(Math.max(.15, 1 - V / VMAX * .85)));
+        if (t >= TMAX) finish();
+      }
+      bubbles.forEach(b => { if (!b.visible) return; b.position.y += dt * .08; if (b.position.y > .05) b.visible = false; });
+    };
+    function finish() {
+      const r = run; run = null; good();
+      const prev = runs[runs.length - 2];
+      let body = `الحجم الكلي للغاز ≈ ${VMAX} mL. لاحظ أن الحجم النهائي لا يتغير لأن كتلة الرخام نفسها والحمض بوفرة، أما سرعة الوصول إليه فتتغير.`;
+      if (prev) {
+        const ch = []; if (prev.s.a !== r.s.a) ch.push('a'); if (prev.s.c !== r.s.c) ch.push('c'); if (prev.s.t !== r.s.t) ch.push('t');
+        const faster = r.k > prev.k;
+        if (ch.length > 1) body += '\nغيّرت أكثر من متغير واحد في الوقت نفسه، فلا يمكنك معرفة أيّها سبّب الفرق. في التجربة العادلة نغيّر متغيرًا واحدًا فقط.';
+        else if (ch.length === 1) body += `\nمقارنة بالتجربة السابقة كان التفاعل ${faster ? 'أسرع (المنحنى أشدّ ميلًا في البداية)' : 'أبطأ (المنحنى أقل ميلًا)'}. ` + ({ a: 'كلما صغرت القطع زادت مساحة السطح المعرّضة للحمض، فتزداد التصادمات بين جسيمات الحمض وسطح الرخام.', c: 'زيادة التركيز تعني جسيمات حمض أكثر في الحجم نفسه، فتزداد التصادمات في الثانية الواحدة.', t: 'رفع درجة الحرارة يزيد طاقة حركة الجسيمات، فتتصادم أكثر، وتزداد نسبة التصادمات الفعّالة التي تمتلك الطاقة الكافية للتفاعل.' })[ch[0]];
+      } else body += '\nغيّر متغيرًا واحدًا فقط (مساحة السطح أو التركيز أو درجة الحرارة) وأعد التجربة لتقارن المنحنيين.';
+      setInfo('انتهى التفاعل', body, st.tag);
+    }
+    function drawGraph() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'حجم الغاز (mL) مقابل الزمن (s)', W - 24, 12, { size: 25, weight: 700 });
+      const L = 70, R = W - 30, T = 64, B = H - 230, X = v => L + (R - L) * v / TMAX, Y = v => B - (B - T) * v / 70;
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.15)';
+      for (let v = 0; v <= 70; v += 10) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke(); txt(ctx, `${v}`, L - 10, Y(v) - 9, { size: 16, color: '#9fb2bf' }); }
+      for (let v = 0; v <= TMAX; v += 20) { ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), B); ctx.stroke(); txt(ctx, `${v}`, X(v), B + 6, { size: 16, color: '#9fb2bf', align: 'center' }); }
+      runs.forEach(r => { ctx.strokeStyle = r.col; ctx.lineWidth = 3; ctx.beginPath(); r.pts.forEach(([a, b], j) => j ? ctx.lineTo(X(a), Y(b)) : ctx.moveTo(X(a), Y(b))); ctx.stroke(); ctx.fillStyle = r.col; r.pts.forEach(([a, b]) => { ctx.beginPath(); ctx.arc(X(a), Y(b), 4, 0, 7); ctx.fill(); }); });
+      runs.forEach((r, i) => { const y = H - 196 + i * 34; ctx.fillStyle = r.col; ctx.fillRect(W - 50, y + 8, 22, 10); txt(ctx, desc(r.s), W - 62, y, { size: 18 }); });
+      sideP.userData.tex.needsUpdate = true;
+    }
+    st.showSide = () => { side.visible = true; sideBtns.clear(); drawGraph(); };
+    const groups = [];
+    function choice(list, key) {
+      const bs = list.map(([l], i) => { const b = button(l, .14, .05, () => { if (run) return; sel[key] = i; bs.forEach((x, j) => x.userData.set({ active: j === i })); if (key === 'a') makeChips(); beep(600); }, { bg: '#3b4b57' }); return b; });
+      bs[sel[key]].userData.set({ active: true }); groups.push(bs); return bs;
+    }
+    const rA = new THREE.Group(), rC = new THREE.Group(), rT = new THREE.Group();
+    rA.position.y = .065; rT.position.y = -.065;
+    const bRun = button('ابدأ', .14, .05, start, { bg: '#1f9d6b' });
+    const bClr = button('مسح الرسم', .14, .05, () => { if (run) return; runs.length = 0; drawGraph(); setV(0); beep(400); }, { bg: '#5a6772' });
+    const tag = (s) => { const m = label3D(s, .14, .05, { size: 19, bg: 'rgba(12,28,38,.85)', color: '#c9d6de' }); return m; };
+    layoutRow(rA, [tag('مساحة السطح:'), ...choice(AREA, 'a'), bRun], .14, .05, .012);
+    layoutRow(rC, [tag('تركيز الحمض:'), ...choice(CONC, 'c'), bClr], .14, .05, .012);
+    layoutRow(rT, [tag('درجة الحرارة:'), ...choice(TEMP, 't')], .14, .05, .012);
+    rT.position.x = .076;
+    st.consoleG.add(rA, rC, rT);
+    st.exit = () => { if (run) { run.pts = run.pts; run = null; } };
+    makeChips(); setV(0); t = 0; drawReadout(0);
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: استقصاء أثر مساحة السطح وتركيز الحمض ودرجة الحرارة في معدل سرعة التفاعل بين الرخام وحمض الهيدروكلوريك.\nاختر قيم المتغيرات من حافة الطاولة ثم اضغط «ابدأ». يُجمع الغاز الناتج في المحقن ويُرسم المنحنى على يمينك.\nكرّر التجربة مع تغيير متغير واحد فقط في كل مرة وقارن المنحنيات.\nالسلامة: تعامل مع الحمض بحذر لأنه مادة مهيّجة.', this.tag);
+  },
+});
+
+// ملصق الجدول الدوري على الجدار
+{
+  const p = canvasPlane(1.5, .56, 700); p.position.set(0, 2.78, -2.18); room.add(p);
+  const { ctx, canvas: c } = p.userData; const W = c.width, H = c.height;
+  rr(ctx, 0, 0, W, H, 24); ctx.fillStyle = 'rgba(245,247,248,.95)'; ctx.fill();
+  txt(ctx, 'الجدول الدوري (العناصر العشرون الأولى)', W - 30, 12, { size: 34, weight: 700, color: '#12232c' });
+  const E = [['H',1,1,0],['He',2,8,2],['Li',3,1,1],['Be',4,2,1],['B',5,3,0],['C',6,4,0],['N',7,5,0],['O',8,6,0],['F',9,7,0],['Ne',10,8,2],['Na',11,1,1],['Mg',12,2,1],['Al',13,3,1],['Si',14,4,0],['P',15,5,0],['S',16,6,0],['Cl',17,7,0],['Ar',18,8,2],['K',19,1,1],['Ca',20,2,1]];
+  const per = z => z <= 2 ? 1 : z <= 10 ? 2 : z <= 18 ? 3 : 4, cw = 100, ch = 72, x0 = 60, y0 = 84;
+  const colr = ['#ffe8a3', '#a9d4ff', '#d9d9e3'];
+  ['I','II','III','IV','V','VI','VII','VIII'].forEach((g, i) => { ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = `700 22px ${FONT}`; ctx.fillStyle = '#445'; ctx.fillText(g, x0 + i * cw + cw / 2, y0); });
+  E.forEach(([s, z, gr, k]) => { const x = x0 + (gr - 1) * cw, y = y0 + 30 + (per(z) - 1) * ch; ctx.fillStyle = colr[k]; ctx.fillRect(x + 3, y + 3, cw - 6, ch - 6); ctx.fillStyle = '#12232c'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.font = `700 30px ${FONT}`; ctx.fillText(s, x + cw / 2, y + 24); ctx.font = `16px ${FONT}`; ctx.fillText(String(z), x + 18, y + 7); });
+  [['فلزات', colr[1]], ['لافلزات', colr[0]], ['غازات نبيلة', colr[2]]].forEach(([n, cl], i) => { const y = 130 + i * 60; ctx.fillStyle = cl; ctx.fillRect(W - 60, y, 34, 34); txt(ctx, n, W - 72, y - 2, { size: 26, color: '#12232c' }); });
+  p.userData.tex.needsUpdate = true;
+}
+
+// أزرار القائمة
+const navButtons = [];
+[['منحنى التبريد', 0], ['الكروماتوجرافيا', 1], ['الفلزات واللافلزات', 2], ['نمذجة الجزيئات', 3], ['سرعة التفاعل', 4], ['الشاشة الرئيسية', -1]].forEach(([label, i], k) => {
+  const st = stations[i] || null;
+  const b = button(label, .36, .07, () => { beep(620); enterStation(st); }, { bg: i < 0 ? '#5a6772' : '#2b6cb0' });
+  b.userData.st = st; b.position.set(0, .255 - k * .082, 0); nav.add(b); navButtons.push(b);
+});
+const hUp = button('رفع الطاولة', .17, .06, () => { world.position.y = Math.min(world.position.y + .05, .4); beep(700); }, { bg: '#3b4b57' });
+const hDn = button('خفض الطاولة', .17, .06, () => { world.position.y = Math.max(world.position.y - .05, -.4); beep(500); }, { bg: '#3b4b57' });
+hUp.position.set(.095, -.31, 0); hDn.position.set(-.095, -.31, 0); nav.add(hUp, hDn);
+
+
+// ---------- أذرع التحكم واليدان ----------
+const cmf = new XRControllerModelFactory(), hmf = new XRHandModelFactory();
+const pointers = [];
+const tmpM = new THREE.Matrix4();
+function handleSelect(origin, dir) {
+  if (current?.onAnySelect?.()) return;
+  const h = pick(origin, dir);
+  if (h) h.object.userData.onSelect?.(h);
+}
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x9be7ff }));
+  line.scale.z = 2; c.add(line);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf6ad1b })); dot.visible = false; scene.add(dot);
+  c.userData.line = line; c.userData.dot = dot;
+  c.addEventListener('connected', e => { c.userData.connected = true; line.visible = true; });
+  c.addEventListener('disconnected', () => { c.userData.connected = false; dot.visible = false; });
+  c.addEventListener('select', () => { const { o, d } = rayOf(c); handleSelect(o, d); });
+  scene.add(c); pointers.push(c);
+  const grip = renderer.xr.getControllerGrip(i); grip.add(cmf.createControllerModel(grip)); scene.add(grip);
+  const hand = renderer.xr.getHand(i); hand.add(hmf.createHandModel(hand, 'mesh')); scene.add(hand);
+}
+function rayOf(c) {
+  tmpM.identity().extractRotation(c.matrixWorld);
+  const o = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+  const d = new THREE.Vector3(0, 0, -1).applyMatrix4(tmpM).normalize();
+  return { o, d };
+}
+
+// الفأرة واللمس على الحاسوب
+const mouse = new THREE.Vector2(); let down = null, mouseIn = false;
+canvas.addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); mouseIn = true; });
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  raycaster.setFromCamera(mouse, camera);
+  handleSelect(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
+});
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); current?.onAnySelect?.(); } });
+
+// تأثير التحويم
+let hovered = new Set();
+function updateHover() {
+  const now = new Set();
+  if (renderer.xr.isPresenting) {
+    for (const c of pointers) {
+      if (!c.userData.connected) continue;
+      const { o, d } = rayOf(c); const h = pick(o, d);
+      c.userData.line.scale.z = h ? h.distance : 2;
+      c.userData.dot.visible = !!h; if (h) { c.userData.dot.position.copy(h.point); now.add(h.object.userData.hoverTarget); }
+    }
+  } else if (mouseIn) {
+    raycaster.setFromCamera(mouse, camera); const h = pick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
+    if (h) now.add(h.object.userData.hoverTarget);
+    canvas.style.cursor = h ? 'pointer' : 'grab';
+  }
+  for (const o of hovered) if (!now.has(o)) o.scale.divideScalar(1.07);
+  for (const o of now) if (!hovered.has(o)) o.scale.multiplyScalar(1.07);
+  hovered = now;
+}
+
+// ---------- الدخول إلى الواقع الافتراضي / المختلط ----------
+const bvr = document.getElementById('bvr'), bar = document.getElementById('bar'), msgt = document.getElementById('msgt');
+async function startXR(mode) {
+  try {
+    const session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'hand-tracking'] });
+    const ar = mode === 'immersive-ar';
+    scene.background = ar ? null : BG; room.visible = !ar;
+    renderer.setClearAlpha(ar ? 0 : 1);
+    session.addEventListener('end', () => { scene.background = BG; room.visible = true; renderer.setClearAlpha(1); });
+    await renderer.xr.setSession(session);
+  } catch (e) { msgt.textContent = 'تعذّر بدء الجلسة: ' + (e && e.message ? e.message : e); }
+}
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => { bvr.disabled = !ok; if (!ok) bvr.textContent = 'الواقع الافتراضي غير متاح هنا'; }).catch(() => {});
+  navigator.xr.isSessionSupported('immersive-ar').then(ok => { bar.disabled = !ok; if (!ok) bar.style.display = 'none'; }).catch(() => { bar.style.display = 'none'; });
+} else { bvr.textContent = 'افتح الصفحة في متصفح نظارة ميتا'; bar.style.display = 'none'; }
+bvr.onclick = () => startXR('immersive-vr');
+bar.onclick = () => startXR('immersive-ar');
+
+// ---------- الحلقة ----------
+enterStation(null);
+document.getElementById('load').remove();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05), time = clock.elapsedTime;
+  for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t = Math.min(tw.t + dt / tw.dur, 1); tw.fn(tw.t); if (tw.t >= 1) { tweens.splice(i, 1); tw.done?.(); } }
+  for (const st of stations) if (st.group.visible) st.update?.(dt, time);
+  if (!renderer.xr.isPresenting) orbit.update();
+  updateHover();
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>

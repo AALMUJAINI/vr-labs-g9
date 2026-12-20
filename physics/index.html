@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مختبر الفيزياء الافتراضي للصف التاسع</title>
+<meta name="claude:search" content="مختبر فيزياء ثلاثي الأبعاد بالواقع الافتراضي لطلاب الصف التاسع يعمل على نظارات ميتا كويست وفي المتصفح. يضم أربع محطات تفاعلية من كتاب الطالب: الزمن الدوري للبندول، وقياس سرعة عربة على منحدر بالبوابات الضوئية، وإيجاد الكثافة بطريقة الإزاحة، ومقارنة التوصيل الحراري في قضبان من مواد مختلفة. يشبه مختبرًا مدرسيًا افتراضيًا بطاولة وأجهزة ولوحات عربية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 Cairo,Tahoma,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;display:block;width:100%;height:100%}
+#hud{position:fixed;top:12px;right:12px;left:12px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none;flex-wrap:wrap}
+#hud>*{pointer-events:auto}
+#brand{background:rgba(10,22,30,.82);padding:10px 16px;border-radius:12px;max-width:460px}
+#brand h1{margin:0;font-size:20px;line-height:1.3}
+#brand p{margin:4px 0 0;font-size:14px;color:#b8c7d1}
+#xr{display:flex;gap:8px;flex-wrap:wrap}
+#xr button{font:700 16px Cairo,Tahoma,sans-serif;min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#1f9d6b;color:#fff;cursor:pointer}
+#xr button.ar{background:#2b6cb0}
+#xr button:disabled{background:#4a5560;color:#c9d1d6;cursor:not-allowed}
+#xr button:focus-visible{outline:3px solid #f6ad1b;outline-offset:2px}
+#msg{position:fixed;bottom:12px;right:12px;left:12px;text-align:center;font-size:14px;color:#c9d6de;pointer-events:none}
+#msg span{background:rgba(10,22,30,.8);padding:6px 12px;border-radius:10px;display:inline-block}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0f1c24;font-size:18px;z-index:5}
+</style>
+</head>
+<body>
+<div id="load">جارٍ تحميل المختبر الافتراضي…</div>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="brand"><h1>مختبر الفيزياء الافتراضي · الصف التاسع</h1><p>أربع محطات من كتاب الطالب. على النظارة: اضغط «ادخل الواقع الافتراضي». على الحاسوب: اسحب للتدوير وانقر على الأزرار.</p></div>
+  <div id="xr"><button id="bvr" disabled>ادخل الواقع الافتراضي</button><button id="bar" class="ar" disabled>الواقع المختلط</button></div>
+</div>
+<div id="msg"><span id="msgt">وجّه الشعاع نحو أي زر واضغط الزناد، أو اقرص بالإبهام والسبابة عند تتبع اليدين.</span></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+
+const FONT = "Cairo, 'Noto Sans Arabic', Tahoma, sans-serif";
+try { await Promise.race([Promise.all([document.fonts.load(`700 40px Cairo`, 'عربي'), document.fonts.load(`400 40px Cairo`, 'عربي')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+
+// ---------- أساسيات المشهد ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+
+const scene = new THREE.Scene();
+const BG = new THREE.Color(0x1b2a33);
+scene.background = BG;
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.02, 50);
+camera.position.set(0, 1.5, 1.05);
+const orbit = new OrbitControls(camera, canvas);
+orbit.target.set(0, 1.25, -0.85);
+orbit.enableDamping = true;
+orbit.maxDistance = 3; orbit.minDistance = 0.3;
+orbit.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(1, 3, 1.5);
+scene.add(sun);
+
+// الغرفة
+const room = new THREE.Group(); scene.add(room);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 48), new THREE.MeshStandardMaterial({ color: 0x2c3e48, roughness: .9 }));
+floor.rotation.x = -Math.PI / 2; room.add(floor);
+const grid = new THREE.GridHelper(12, 24, 0x4b6573, 0x38505d); grid.position.y = 0.002; room.add(grid);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.2), new THREE.MeshStandardMaterial({ color: 0x24404d, roughness: 1 }));
+wall.position.set(0, 1.6, -2.2); room.add(wall);
+
+// كل ما يتحرك مع ضبط الارتفاع
+const world = new THREE.Group(); scene.add(world);
+
+// الطاولة
+const bench = new THREE.Group(); world.add(bench);
+const benchTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.75), new THREE.MeshStandardMaterial({ color: 0xf1f3f4, roughness: .5 }));
+benchTop.position.set(0, 0.825, -0.85); bench.add(benchTop);
+const cab = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.78, 0.66), new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: .8 }));
+cab.position.set(0, 0.4, -0.86); bench.add(cab);
+const BENCH_Y = 0.85;
+
+// ---------- أدوات الرسم على اللوحات ----------
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function wrap(ctx, str, maxW) {
+  const out = [];
+  for (const para of String(str).split('\n')) {
+    let line = '';
+    for (const w of para.split(' ')) {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function txt(ctx, str, x, y, o = {}) {
+  const { size = 32, weight = 400, color = '#fff', align = 'right', maxW = 1e9, lh = 1.55 } = o;
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.direction = 'rtl'; ctx.textBaseline = 'top';
+  const lines = wrap(ctx, str, maxW);
+  lines.forEach((l, i) => ctx.fillText(l, x, y + i * size * lh));
+  return y + lines.length * size * lh;
+}
+function canvasPlane(w, h, ppm = 800) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * ppm); c.height = Math.round(h * ppm);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  Object.assign(m.userData, { ctx: c.getContext('2d'), canvas: c, tex });
+  return m;
+}
+
+// ---------- نظام التفاعل ----------
+const interactives = [];
+const raycaster = new THREE.Raycaster();
+function worldVisible(o) { while (o) { if (!o.visible) return false; if (o === scene) return true; o = o.parent; } return false; }
+function pick(origin, dir) {
+  raycaster.set(origin, dir); raycaster.far = 8;
+  for (const h of raycaster.intersectObjects(interactives, false)) if (worldVisible(h.object)) return h;
+  return null;
+}
+function clickable(obj, onSelect, hoverTarget) { obj.userData.onSelect = onSelect; obj.userData.hoverTarget = hoverTarget || obj; interactives.push(obj); return obj; }
+const hitMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function proxy(geom, onSelect, hoverTarget) { return clickable(new THREE.Mesh(geom, hitMat), onSelect, hoverTarget); }
+
+function button(label, w, h, onSelect, o = {}) {
+  const m = canvasPlane(w, h, 700);
+  m.userData.state = { label, bg: o.bg || '#2b6cb0', fg: '#fff', active: false };
+  m.userData.redraw = () => {
+    const { ctx, canvas: c, state: s } = m.userData;
+    ctx.clearRect(0, 0, c.width, c.height);
+    rr(ctx, 4, 4, c.width - 8, c.height - 8, c.height * 0.3);
+    ctx.fillStyle = s.active ? '#f6ad1b' : s.bg; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.stroke();
+    let fs = o.size || c.height * 0.44;
+    ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    do { ctx.font = `700 ${fs}px ${FONT}`; fs -= 2; } while (ctx.measureText(s.label).width > c.width * 0.88 && fs > 10);
+    ctx.fillStyle = s.active ? '#1a1a1a' : s.fg;
+    ctx.fillText(s.label, c.width / 2, c.height / 2 + 2);
+    m.userData.tex.needsUpdate = true;
+  };
+  m.userData.set = (p) => { Object.assign(m.userData.state, p); m.userData.redraw(); };
+  m.userData.redraw();
+  return clickable(m, onSelect);
+}
+
+// صوت بسيط
+let actx;
+function beep(f = 660, d = 0.08, type = 'sine', vol = 0.08) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = vol;
+    o.connect(g).connect(actx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.stop(actx.currentTime + d + 0.02);
+  } catch (e) {}
+}
+const good = () => { beep(660, .09); setTimeout(() => beep(880, .12), 90); };
+const bad = () => beep(180, .2, 'square', .05);
+
+// حركات بسيطة
+const tweens = [];
+function tween(dur, fn, done) { tweens.push({ t: 0, dur, fn, done }); }
+const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+
+// ---------- اللوحات الثابتة ----------
+const info = canvasPlane(1.5, 0.6, 720);
+info.position.set(0, 1.8, -1.32); world.add(info);
+function setInfo(title, body, tag) {
+  const { ctx, canvas: c } = info.userData;
+  ctx.clearRect(0, 0, c.width, c.height);
+  rr(ctx, 0, 0, c.width, c.height, 36); ctx.fillStyle = 'rgba(12,28,38,.93)'; ctx.fill();
+  ctx.fillStyle = '#6b46c1'; rr(ctx, 0, 0, c.width, 92, [36, 36, 0, 0]); ctx.fill();
+  txt(ctx, title, c.width - 40, 14, { size: 44, weight: 700 });
+  if (tag) txt(ctx, tag, 40, 26, { size: 28, color: '#e9defc', align: 'left' });
+  txt(ctx, body, c.width - 40, 116, { size: 31, maxW: c.width - 80, color: '#e8eef2' });
+  info.userData.tex.needsUpdate = true;
+}
+
+// لوحة جانبية (نتائج / رسم بياني)
+const side = new THREE.Group(); side.position.set(1.02, 1.32, -0.82); side.rotation.y = -0.75; world.add(side);
+const sideP = canvasPlane(0.72, 0.72, 800); side.add(sideP);
+const sideBtns = new THREE.Group(); sideBtns.position.z = 0.005; side.add(sideBtns);
+function sideClear() {
+  const { ctx, canvas: c } = sideP.userData;
+  ctx.clearRect(0, 0, c.width, c.height);
+  rr(ctx, 0, 0, c.width, c.height, 30); ctx.fillStyle = 'rgba(12,28,38,.93)'; ctx.fill();
+  return { ctx, W: c.width, H: c.height };
+}
+
+// قائمة المحطات (يسار)
+const nav = new THREE.Group(); nav.position.set(-1.0, 1.35, -0.82); nav.rotation.y = 0.75; world.add(nav);
+const navBg = canvasPlane(0.42, 0.74, 600); navBg.position.z = -0.004; nav.add(navBg);
+{ const { ctx, canvas: c } = navBg.userData; rr(ctx, 0, 0, c.width, c.height, 26); ctx.fillStyle = 'rgba(12,28,38,.9)'; ctx.fill(); txt(ctx, 'المحطات', c.width - 24, 14, { size: 34, weight: 700 }); navBg.userData.tex.needsUpdate = true; }
+
+// لوحة التحكم على حافة الطاولة
+const consoleG = new THREE.Group(); consoleG.position.set(0, 0.9, -0.5); consoleG.rotation.x = -0.95; world.add(consoleG);
+
+function layoutRow(group, items, w = 0.2, h = 0.062, gap = 0.016) {
+  const total = items.length * w + (items.length - 1) * gap;
+  items.forEach((b, i) => { b.position.set(total / 2 - w / 2 - i * (w + gap), 0, 0); group.add(b); });
+}
+
+// ---------- المحطات ----------
+const stations = [];
+let current = null;
+
+function enterStation(st) {
+  if (current) { current.group.visible = false; current.consoleG.visible = false; current.exit?.(); }
+  current = st;
+  navButtons.forEach(b => b.userData.set({ active: b.userData.st === st }));
+  side.visible = false; sideBtns.clear();
+  if (!st) { setInfo('مرحبًا بك في مختبر الفيزياء الافتراضي', 'اختر محطة من القائمة على يسارك. كل محطة تحاكي نشاطًا من كتاب الفيزياء للصف التاسع (الفصل الدراسي الأول): البندول، وقياس السرعة، والكثافة، والتوصيل الحراري.\nالتحكم: وجّه الشعاع الخارج من يدك نحو الزر أو الأداة ثم اضغط الزناد، أو اقرص بإصبعي الإبهام والسبابة إن كنت تستخدم يديك دون أذرع التحكم.\nلوحة الأزرار الخاصة بكل محطة موجودة على الحافة الأمامية للطاولة أمامك.', 'الصف التاسع'); return; }
+  st.group.visible = true; st.consoleG.visible = true; st.enter();
+}
+
+function makeStation(def) {
+  const st = { ...def, group: new THREE.Group(), consoleG: new THREE.Group() };
+  st.group.visible = false; st.consoleG.visible = false;
+  world.add(st.group); consoleG.add(st.consoleG);
+  stations.push(st);
+  def.build(st);
+  return st;
+}
+
+// ---------- أدوات خاصة بالفيزياء ----------
+function row(group, items, y = 0, w = 0.2, h = 0.062, gap = 0.016) {
+  const total = items.length * w + (items.length - 1) * gap;
+  items.forEach((b, i) => { b.position.set(total / 2 - w / 2 - i * (w + gap), y, 0); group.add(b); });
+}
+function mat(color, opacity = 1, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: .55, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, ...extra });
+}
+const ltr = (ctx, s, x, y, size = 24, color = '#fff', align = 'center', weight = 400) => {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.direction = 'ltr'; ctx.textAlign = align; ctx.textBaseline = 'top'; ctx.fillStyle = color; ctx.fillText(s, x, y);
+};
+function quiz(st, opts, onAnswer) {
+  // أزرار إجابة أسفل اللوحة الجانبية
+  return opts.map(([label, ok]) => button(label, .21, .055, () => onAnswer(ok, label), { bg: '#3b4b57' }));
+}
+function showQuiz(btns) { sideBtns.clear(); btns.forEach((b, i) => { b.position.set(.23 - i * .23, -.42, 0); sideBtns.add(b); }); sideBtns.visible = true; }
+const metal = () => mat(0x9aa7b0, 1, { metalness: .6, roughness: .35 });
+const darkM = () => mat(0x2d3940);
+const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ===== المحطة ١: الزمن الدوري لبندول =====
+makeStation({
+  key: 'pend', title: 'الزمن الدوري لبندول', tag: 'النشاط ١-٢',
+  build(st) {
+    const g = st.group, G = 9.8;
+    const PX = 0, PY = 1.47, PZ = -0.8;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(.16, .02, .12), darkM()); base.position.set(.34, BENCH_Y + .01, PZ); g.add(base);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, PY - BENCH_Y + .03, 12), metal()); rod.position.set(.34, (PY + BENCH_Y) / 2 + .015, PZ); g.add(rod);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .36, 12), metal()); arm.rotation.z = Math.PI / 2; arm.position.set(.17, PY, PZ); g.add(arm);
+    const clampM = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .03), darkM()); clampM.position.set(.34, PY, PZ); g.add(clampM);
+    const cork = new THREE.Mesh(new THREE.BoxGeometry(.024, .03, .024), mat(0xb08850)); cork.position.set(PX, PY - .005, PZ); g.add(cork);
+    const pivot = new THREE.Group(); pivot.position.set(PX, PY - .02, PZ); g.add(pivot);
+    const string = new THREE.Mesh(new THREE.CylinderGeometry(.0013, .0013, 1, 6), mat(0xf5f5f5)); pivot.add(string);
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(.02, 24, 16), mat(0xc0392b, 1, { metalness: .3, roughness: .3 })); pivot.add(bob);
+    // علامة مرجعية خلف موضع السكون
+    const fidH = PY - .14 - BENCH_Y;
+    const fid = new THREE.Mesh(new THREE.BoxGeometry(.004, fidH, .004), mat(0xf6ad1b, 1, { emissive: 0x6b4a00 })); fid.position.set(PX, BENCH_Y + fidH / 2, PZ - .07); g.add(fid);
+    const fidBase = new THREE.Mesh(new THREE.BoxGeometry(.05, .01, .04), darkM()); fidBase.position.set(PX, BENCH_Y + .005, PZ - .07); g.add(fidBase);
+    // ساعة الإيقاف
+    const swBody = new THREE.Mesh(new THREE.BoxGeometry(.22, .03, .14), darkM()); swBody.position.set(-.44, BENCH_Y + .015, -.7); g.add(swBody);
+    const swFace = canvasPlane(.2, .12, 1000); swFace.position.set(-.44, BENCH_Y + .031, -.7); swFace.rotation.x = -Math.PI / 2; g.add(swFace);
+    // مسطرة رأسية بجانب الخيط
+    const ruler = canvasPlane(.04, .6, 1200); ruler.position.set(PX - .06, PY - .32, PZ - .03); g.add(ruler);
+    { const { ctx, canvas: c } = ruler.userData; ctx.fillStyle = '#faf3d2'; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = '#222';
+      const ppcm = c.height / 60;
+      for (let mm = 0; mm <= 590; mm += 5) { const y = (mm / 10) * ppcm; const w = mm % 100 === 0 ? c.width * .5 : mm % 50 === 0 ? c.width * .32 : c.width * .18; ctx.fillRect(c.width - w, y, w, 2); if (mm % 100 === 0 && mm > 0) { ctx.font = `700 20px ${FONT}`; ctx.textAlign = 'left'; ctx.direction = 'ltr'; ctx.textBaseline = 'middle'; ctx.fillText(String(mm / 10), 3, y); } }
+      ruler.userData.tex.needsUpdate = true; }
+
+    let L = .3, swinging = false, tS = 0, A = 0, swRun = false, swT = 0, swStart = 0, lastN = 0, answered = false;
+    const per = () => 2 * Math.PI * Math.sqrt(L / G);
+    const data = [];
+    function setL(v) { L = v; string.scale.y = L; string.position.y = -L / 2; bob.position.y = -L; }
+    function drawSW() {
+      const { ctx, canvas: c } = swFace.userData;
+      ctx.clearRect(0, 0, c.width, c.height); rr(ctx, 0, 0, c.width, c.height, 18); ctx.fillStyle = '#b9c7a6'; ctx.fill();
+      ltr(ctx, swT.toFixed(2) + ' s', c.width / 2, 8, 62, '#1d2a1d', 'center', 700);
+      const n = swRun && swinging ? Math.floor(swT / per()) : null;
+      txt(ctx, swRun ? `ذبذبات كاملة: ${n ?? 0}` : 'ساعة الإيقاف', c.width / 2, 78, { size: 24, color: '#2d3a2d', align: 'center', weight: 700 });
+      swFace.userData.tex.needsUpdate = true;
+    }
+    function drawSide() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'نتائج البندول', W - 24, 12, { size: 30, weight: 700 });
+      const cols = [W - 30, W - 200, W - 410];
+      ['الطول (cm)', 'زمن ١٠ ذبذبات (s)', 'الزمن الدوري T (s)'].forEach((h, i) => txt(ctx, h, cols[i], 58, { size: 19, weight: 700, color: '#9fb2bf' }));
+      data.slice(-5).forEach((r, i) => { const y = 92 + i * 32; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(16, y - 3, W - 32, 31);
+        ltr(ctx, String(Math.round(r.L * 100)), cols[0] - 50, y, 21); ltr(ctx, r.t.toFixed(2), cols[1] - 70, y, 21); ltr(ctx, r.T.toFixed(2), cols[2] - 70, y, 21, '#f6ad1b', 'center', 700); });
+      // الرسم البياني
+      const Lx = 70, R = W - 30, T0 = 270, B = H - 60;
+      const X = v => Lx + (R - Lx) * v / 60, Y = v => B - (B - T0) * v / 1.6;
+      ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 1;
+      for (let v = 0; v <= 1.6; v += .4) { ctx.beginPath(); ctx.moveTo(Lx, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke(); ltr(ctx, v.toFixed(1), Lx - 26, Y(v) - 10, 16, '#9fb2bf'); }
+      for (let v = 0; v <= 60; v += 10) ltr(ctx, String(v), X(v), B + 6, 16, '#9fb2bf');
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Lx, T0); ctx.lineTo(Lx, B); ctx.lineTo(R, B); ctx.stroke();
+      txt(ctx, 'T (s) مقابل الطول (cm)', W - 30, T0 - 34, { size: 19, color: '#c9d6de' });
+      ctx.fillStyle = '#f6ad1b'; data.forEach(r => { ctx.beginPath(); ctx.arc(X(r.L * 100), Y(r.T), 7, 0, 7); ctx.fill(); });
+      sideP.userData.tex.needsUpdate = true;
+      const lens = new Set(data.map(r => r.L)); if (lens.size >= 3) { showQuiz(qBtns); } else sideBtns.clear();
+    }
+    const qBtns = quiz(st, [['يزداد T', true], ['يقل T', false], ['لا يتغير T', false]], ok => {
+      if (answered) return; answered = ok; (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة' : 'انظر إلى الرسم البياني مرة أخرى', ok ? 'كلما زاد طول البندول زاد زمنه الدوري، لكن العلاقة ليست طردية: مضاعفة الطول أربع مرات تضاعف الزمن الدوري مرتين فقط.\nلماذا نقيس زمن ١٠ ذبذبات ثم نقسم على ١٠؟ لأن خطأ رد الفعل في تشغيل الساعة وإيقافها يتوزع على عشر ذبذبات فتزداد دقة القياس.' : 'قارن قيم الزمن الدوري في الجدول عندما يكون الطول ١٠ سم وعندما يكون ٥٠ سم.', st.tag);
+    });
+    function release() {
+      if (swinging) { swinging = false; tween(.5, t => { pivot.rotation.z *= (1 - t); }); bRel.userData.set({ label: 'أطلق البندول' }); return; }
+      beep(520); bRel.userData.set({ label: 'أوقف البندول' });
+      tween(.6, t => { pivot.rotation.z = .17 * ease(t); }, () => { swinging = true; tS = 0; A = .17; });
+    }
+    function toggleSW() {
+      if (!swRun) { swRun = true; swT = 0; swStart = performance.now(); lastN = 0; bSW.userData.set({ label: 'أوقف الساعة', bg: '#c0392b' }); beep(800, .05); }
+      else { swRun = false; swT = (performance.now() - swStart) / 1000; bSW.userData.set({ label: 'شغّل الساعة', bg: '#1f9d6b' }); beep(400, .05); drawSW(); }
+    }
+    function recordIt() {
+      if (swRun) { bad(); setInfo('أوقف الساعة أولًا', 'أوقف ساعة الإيقاف بعد أن يُكمل البندول ١٠ ذبذبات كاملة، ثم اضغط «سجّل القراءة».', st.tag); return; }
+      if (!swT) { bad(); setInfo('لا توجد قراءة', 'أطلق البندول، ثم شغّل الساعة عندما يمر الثقل أمام العلامة البرتقالية، وأوقفها بعد ١٠ ذبذبات كاملة.', st.tag); return; }
+      const n = swT / per();
+      if (Math.abs(n - 10) > .45) { bad(); setInfo('القراءة لا تمثل ١٠ ذبذبات', `الزمن المقيس (${swT.toFixed(2)} s) يقابل نحو ${n.toFixed(1)} ذبذبة. الذبذبة الكاملة هي ذهاب الثقل وإيابه حتى يعود إلى نقطة البداية ويتحرك في الاتجاه نفسه. أعد القياس.`, st.tag); return; }
+      good(); data.push({ L, t: swT, T: swT / 10 }); if (data.length > 10) data.shift(); drawSide();
+      setInfo(`سُجّلت القراءة: T = ${(swT / 10).toFixed(2)} s`, `الطول ${Math.round(L * 100)} سم، وزمن ١٠ ذبذبات ${swT.toFixed(2)} s، فالزمن الدوري = ${swT.toFixed(2)} ÷ ١٠ = ${(swT / 10).toFixed(2)} s.\nغيّر طول الخيط وكرر القياس لثلاثة أطوال على الأقل لترى العلاقة في الرسم البياني.`, st.tag);
+      swT = 0; drawSW();
+    }
+    const lens = [.1, .2, .3, .4, .5];
+    const lenBtns = lens.map(v => { const b = button(`${Math.round(v * 100)} سم`, .15, .055, () => { if (swinging) release(); pivot.rotation.z = 0; setL(v); lenBtns.forEach(x => x.userData.set({ active: x === b })); beep(600); setInfo(`طول البندول ${Math.round(v * 100)} سم`, 'الطول يُقاس من نقطة التعليق إلى مركز الثقل. أطلق البندول بزاوية صغيرة ثم قِس زمن ١٠ ذبذبات.', st.tag); }, { bg: '#3b4b57' }); return b; });
+    const bRel = button('أطلق البندول', .2, .062, release, { bg: '#2b6cb0' });
+    const bSW = button('شغّل الساعة', .2, .062, toggleSW, { bg: '#1f9d6b' });
+    const bRec = button('سجّل القراءة', .2, .062, recordIt, { bg: '#6b46c1' });
+    const bClr = button('مسح الجدول', .2, .062, () => { data.length = 0; answered = false; drawSide(); beep(400); }, { bg: '#5a6772' });
+    row(st.consoleG, lenBtns, .035, .15, .055, .012);
+    row(st.consoleG, [bRel, bSW, bRec, bClr], -.04);
+    setL(.3); lenBtns[2].userData.set({ active: true }); drawSW();
+    st.update = (dt) => {
+      if (swinging) { tS += dt; const a = A * Math.exp(-tS / 150); pivot.rotation.z = a * Math.cos(2 * Math.PI * tS / per()); }
+      if (swRun) { swT = (performance.now() - swStart) / 1000; const n = swinging ? Math.floor(swT / per()) : 0; if (n > lastN) { lastN = n; beep(1200, .03, 'sine', .03); } drawSW(); }
+    };
+    st.exit = () => { swinging = false; swRun = false; pivot.rotation.z = 0; bRel.userData.set({ label: 'أطلق البندول' }); bSW.userData.set({ label: 'شغّل الساعة', bg: '#1f9d6b' }); };
+    st.showSide = () => { side.visible = true; drawSide(); };
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: قياس الزمن الدوري لبندول بسيط ومعرفة أثر طول الخيط فيه.\n١) اختر الطول من أزرار الطاولة ثم اضغط «أطلق البندول».\n٢) شغّل الساعة عندما يمر الثقل أمام العلامة البرتقالية، وأوقفها بعد ١٠ ذبذبات كاملة.\n٣) سجّل القراءة، وكرر لأطوال مختلفة.', this.tag);
+  },
+});
+
+// ===== المحطة ٢: قياس السرعة في المختبر (البوابات الضوئية) =====
+makeStation({
+  key: 'speed', title: 'قياس السرعة باستخدام البوابات الضوئية', tag: 'النشاط ٢-٢',
+  build(st) {
+    const g = st.group, G = 9.8, RL = 1.5, MU = .015, CARD = .1, D1 = .35, D2 = .95, START = .14, STOP = 1.3;
+    const ramp = new THREE.Group(); ramp.position.set(-.76, BENCH_Y, -.86); g.add(ramp);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(RL, .014, .16), mat(0xc9a66b)); board.position.set(RL / 2, .007, 0); ramp.add(board);
+    const railM = mat(0x8a6d3b);
+    [-.075, .075].forEach(z => { const r = new THREE.Mesh(new THREE.BoxGeometry(RL, .012, .008), railM); r.position.set(RL / 2, .02, z); ramp.add(r); });
+    const stop = new THREE.Mesh(new THREE.BoxGeometry(.03, .05, .16), darkM()); stop.position.set(RL - START - STOP - .015, .04, 0); ramp.add(stop);
+    const support = new THREE.Mesh(new THREE.BoxGeometry(.06, 1, .14), mat(0x6c7a86)); g.add(support);
+    // العربة
+    const trolley = new THREE.Group(); ramp.add(trolley);
+    const tb = new THREE.Mesh(new THREE.BoxGeometry(.1, .035, .09), mat(0x2b6cb0)); tb.position.y = .038; trolley.add(tb);
+    const wheelG = new THREE.CylinderGeometry(.012, .012, .01, 16), wheelM = darkM();
+    const wheels = [];
+    [[-.035, -.05], [-.035, .05], [.035, -.05], [.035, .05]].forEach(([x, z]) => { const w = new THREE.Mesh(wheelG, wheelM); w.rotation.x = Math.PI / 2; w.position.set(x, .02, z); trolley.add(w); wheels.push(w); });
+    const card = new THREE.Mesh(new THREE.BoxGeometry(CARD, .06, .003), mat(0x111111)); card.position.y = .086; trolley.add(card);
+    // البوابات الضوئية
+    const gates = [D1, D2].map((D, i) => {
+      const gx = RL - START - D; // موضع البوابة على المنحدر
+      const gg = new THREE.Group(); gg.position.set(gx, 0, 0); ramp.add(gg);
+      const pm = mat(0x3b4b57);
+      [-.11, .11].forEach(z => { const p = new THREE.Mesh(new THREE.BoxGeometry(.02, .16, .02), pm); p.position.set(0, .08, z); gg.add(p); });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .24), pm); top.position.set(0, .16, 0); gg.add(top);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(.0015, .0015, .22, 6), new THREE.MeshBasicMaterial({ color: 0xff3030 })); beam.rotation.x = Math.PI / 2; beam.position.y = .095; gg.add(beam);
+      const disp = canvasPlane(.17, .09, 900); disp.position.set(0, .23, .02); gg.add(disp);
+      const o = { D, gg, beam, disp, val: null, label: `البوابة ${i ? 'الثانية' : 'الأولى'}` };
+      o.draw = () => { const { ctx, canvas: c } = disp.userData; ctx.clearRect(0, 0, c.width, c.height); rr(ctx, 0, 0, c.width, c.height, 14); ctx.fillStyle = 'rgba(12,28,38,.92)'; ctx.fill();
+        txt(ctx, o.label, c.width / 2, 4, { size: 22, weight: 700, align: 'center' });
+        ltr(ctx, o.val == null ? 't = ---' : `t = ${o.val.toFixed(3)} s`, c.width / 2, 40, 28, '#7ee2b8', 'center', 700); disp.userData.tex.needsUpdate = true; };
+      o.draw(); return o;
+    });
+    let H = .1, theta = 0, acc = 0, running = false, tRun = 0, done = false, answered = false;
+    const runs = [], trace = [];
+    function setH(h) {
+      H = h; theta = Math.asin(H / RL); ramp.rotation.z = theta;
+      const topX = -.76 + RL * Math.cos(theta) - .04; support.scale.y = H; support.position.set(topX, BENCH_Y + H / 2, -.86);
+      acc = G * (Math.sin(theta) - MU * Math.cos(theta));
+      placeT(0);
+    }
+    function placeT(s) { trolley.position.set(RL - START - s + CARD / 2, .008, 0); trolley.position.x -= CARD / 2 - .05; }
+    const tAt = x => Math.sqrt(2 * x / acc);
+    function release() {
+      if (running) return; running = true; done = false; tRun = 0; trace.length = 0; beep(520);
+      gates.forEach(o => { o.val = null; o.draw(); o.beam.material.color.set(0xff3030); });
+      setInfo('العربة تتحرك…', 'راقب مؤقتَي البوابتين: كل بوابة تقيس الزمن الذي تقطع فيه البطاقة السوداء (طولها 10 cm) شعاعها.', st.tag);
+    }
+    function finish() {
+      running = false; done = true;
+      const [g1, g2] = gates, v1 = CARD / g1.val, v2 = CARD / g2.val;
+      const t12 = (tAt(D2) + g2.val / 2) - (tAt(D1) + g1.val / 2), a = (v2 - v1) / t12;
+      runs.push({ h: H, t1: g1.val, t2: g2.val, v1, v2, a }); if (runs.length > 5) runs.shift();
+      good(); drawSide();
+      setInfo(`السرعة عند البوابة الأولى ${v1.toFixed(2)} m/s والثانية ${v2.toFixed(2)} m/s`, `السرعة = طول البطاقة ÷ زمن قطع الشعاع\nv₁ = 0.10 ÷ ${g1.val.toFixed(3)} = ${v1.toFixed(2)} m/s ، v₂ = 0.10 ÷ ${g2.val.toFixed(3)} = ${v2.toFixed(2)} m/s\nزادت السرعة، فالعربة تتسارع. التسارع ≈ (v₂ − v₁) ÷ الزمن بين البوابتين = ${a.toFixed(2)} m/s².`, st.tag);
+    }
+    function drawSide() {
+      const { ctx, W, H: Hh } = sideClear();
+      txt(ctx, 'التمثيل البياني (المسافة/الزمن)', W - 24, 10, { size: 26, weight: 700 });
+      const Lx = 70, R = W - 30, T0 = 60, B = 290, tMax = 4.5;
+      const X = t => Lx + (R - Lx) * t / tMax, Y = d => B - (B - T0) * d / 1.4;
+      ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 1;
+      for (let d = 0; d <= 1.4; d += .35) { ctx.beginPath(); ctx.moveTo(Lx, Y(d)); ctx.lineTo(R, Y(d)); ctx.stroke(); ltr(ctx, d.toFixed(2), Lx - 30, Y(d) - 10, 15, '#9fb2bf'); }
+      for (let t = 0; t <= 4; t++) ltr(ctx, String(t), X(t), B + 5, 15, '#9fb2bf');
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Lx, T0); ctx.lineTo(Lx, B); ctx.lineTo(R, B); ctx.stroke();
+      ltr(ctx, 'd (m)', Lx + 4, T0 - 24, 16, '#c9d6de', 'left'); ltr(ctx, 't (s)', R, B + 22, 16, '#c9d6de', 'right');
+      if (trace.length > 1) { ctx.strokeStyle = '#f6ad1b'; ctx.lineWidth = 3; ctx.beginPath(); trace.forEach(([t, d], i) => i ? ctx.lineTo(X(t), Y(d)) : ctx.moveTo(X(t), Y(d))); ctx.stroke(); }
+      const cols = [W - 26, W - 140, W - 270, W - 400];
+      ['ارتفاع المنحدر', 'v₁ (m/s)', 'v₂ (m/s)', 'a (m/s²)'].forEach((h, i) => txt(ctx, h, cols[i], 340, { size: 18, weight: 700, color: '#9fb2bf' }));
+      runs.slice(-4).forEach((r, i) => { const y = 372 + i * 30; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(14, y - 3, W - 28, 29);
+        ltr(ctx, `${Math.round(r.h * 100)} cm`, cols[0] - 50, y, 19); ltr(ctx, r.v1.toFixed(2), cols[1] - 40, y, 19); ltr(ctx, r.v2.toFixed(2), cols[2] - 40, y, 19); ltr(ctx, r.a.toFixed(2), cols[3] - 40, y, 19, '#f6ad1b', 'center', 700); });
+      sideP.userData.tex.needsUpdate = true;
+      const hs = new Set(runs.map(r => r.h)); if (hs.size >= 2 && !running) showQuiz(qBtns); else sideBtns.clear();
+    }
+    const qBtns = quiz(st, [['يزداد التسارع', true], ['يقل التسارع', false], ['لا يتغير', false]], ok => {
+      if (answered) return; answered = ok; (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة' : 'قارن عمود التسارع في الجدول', ok ? 'كلما زاد ارتفاع المنحدر زادت مركّبة الجاذبية على امتداد المنحدر، فيزداد تسارع العربة.\nلاحظ أيضًا شكل التمثيل البياني (المسافة/الزمن): منحنى يزداد ميله، أي أن السرعة تزداد مع الزمن.' : 'انظر إلى قيم a عند ارتفاعات مختلفة للمنحدر.', st.tag);
+    });
+    st.update = (dt) => {
+      if (!running) return;
+      tRun += dt; const s = Math.min(.5 * acc * tRun * tRun, STOP);
+      placeT(s); wheels.forEach(w => w.rotation.y -= dt * 20);
+      if (trace.length === 0 || tRun - trace[trace.length - 1][0] > .05) { trace.push([tRun, s]); drawSide(); }
+      gates.forEach(o => {
+        const blocked = s >= o.D && s - CARD < o.D;
+        o.beam.material.color.set(blocked ? 0x552020 : 0xff3030);
+        if (o.val == null && s - CARD >= o.D) { o.val = tAt(o.D + CARD) - tAt(o.D); o.draw(); beep(900, .05); }
+      });
+      if (s >= STOP) { trace.push([tRun, s]); finish(); }
+    };
+    const hBtns = [.05, .1, .15].map(h => { const b = button(`ارتفاع ${Math.round(h * 100)} سم`, .2, .055, () => { if (running) return; setH(h); hBtns.forEach(x => x.userData.set({ active: x === b })); gates.forEach(o => { o.val = null; o.draw(); }); beep(600); }, { bg: '#3b4b57' }); return b; });
+    const bGo = button('أفلت العربة', .2, .062, release, { bg: '#1f9d6b' });
+    const bBack = button('أرجع العربة', .2, .062, () => { if (running) return; placeT(0); gates.forEach(o => { o.val = null; o.draw(); }); trace.length = 0; drawSide(); beep(450); }, { bg: '#2b6cb0' });
+    const bClr = button('مسح الجدول', .2, .062, () => { if (running) return; runs.length = 0; answered = false; drawSide(); beep(400); }, { bg: '#5a6772' });
+    row(st.consoleG, hBtns, .035, .2, .055);
+    row(st.consoleG, [bGo, bBack, bClr], -.04);
+    setH(.1); hBtns[1].userData.set({ active: true });
+    st.exit = () => { running = false; placeT(0); };
+    st.showSide = () => { side.visible = true; drawSide(); };
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: قياس سرعة عربة متحركة على منحدر باستخدام بوابتين ضوئيتين.\nعلى العربة بطاقة طولها 10 cm. عندما تقطع البطاقة شعاع البوابة يعمل المؤقت، ويتوقف عندما يعود الشعاع.\nالسرعة = طول البطاقة ÷ الزمن. اختر ارتفاع المنحدر ثم اضغط «أفلت العربة».', this.tag);
+  },
+});
+
+// ===== المحطة ٣: الكثافة بطريقة الإزاحة =====
+makeStation({
+  key: 'dens', title: 'كثافة جسم غير منتظم الشكل بطريقة الإزاحة', tag: 'النشاط ٤-٢',
+  build(st) {
+    const g = st.group, V0 = 50, MLH = .0024, CY0 = .012; // ١ mL = 2.4 مم في النموذج
+    const OBJ = [
+      { n: 'حجر', m: 31.2, V: 12, col: 0x8d8f8a, geo: new THREE.DodecahedronGeometry(.02, 0), sc: [1, .8, 1.15] },
+      { n: 'قطعة ألومنيوم', m: 43.2, V: 16, col: 0xcfd6dc, geo: new THREE.IcosahedronGeometry(.021, 0), sc: [1.2, .75, .9], metal: .7 },
+      { n: 'قطعة حديد', m: 63.2, V: 8, col: 0x4f5459, geo: new THREE.OctahedronGeometry(.02, 0), sc: [1.1, .8, .9], metal: .7 },
+      { n: 'جسم مجهول', m: 53.4, V: 6, col: 0xb87333, geo: new THREE.TetrahedronGeometry(.022, 1), sc: [1, .85, 1], metal: .8 },
+    ];
+    // الميزان
+    const bal = new THREE.Group(); bal.position.set(-.48, BENCH_Y, -.82); g.add(bal);
+    const bb = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, .2), mat(0xe8ecef)); bb.position.y = .025; bal.add(bb);
+    const pan = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .006, 32), metal()); pan.position.y = .055; bal.add(pan);
+    const bScr = canvasPlane(.13, .045, 1200); bScr.position.set(0, .03, .101); bal.add(bScr);
+    let mass = 0;
+    const drawBal = () => { const { ctx, canvas: c } = bScr.userData; ctx.fillStyle = '#0e1a12'; ctx.fillRect(0, 0, c.width, c.height); ltr(ctx, `${mass.toFixed(1)} g`, c.width / 2, 4, 40, '#7ee2b8', 'center', 700); bScr.userData.tex.needsUpdate = true; };
+    // المخبار المدرج
+    const cyl = new THREE.Group(); cyl.position.set(0, BENCH_Y, -.86); g.add(cyl);
+    const glassM = mat(0xdff1ff, .2, { roughness: .05, side: THREE.DoubleSide });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .3, 32, 1, true), glassM); tube.position.y = .16; cyl.add(tube);
+    const cb = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .01, 32), glassM); cb.position.y = .005; cyl.add(cb);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(.031, .031, 1, 32), mat(0x6fb6e8, .5)); cyl.add(water);
+    const meniscus = new THREE.Mesh(new THREE.CylinderGeometry(.031, .031, .002, 32), mat(0x2b6cb0, .8)); cyl.add(meniscus);
+    let level = V0;
+    const setLevel = v => { level = v; const h = v * MLH; water.scale.y = h; water.position.y = CY0 + h / 2; meniscus.position.y = CY0 + h; };
+    const scale = canvasPlane(.05, .26, 1600); scale.position.set(.018, CY0 + .12, .036); cyl.add(scale);
+    { const { ctx, canvas: c } = scale.userData; ctx.clearRect(0, 0, c.width, c.height); ctx.fillStyle = '#fff';
+      const pad = .01 * 1600, per = (c.height - 2 * pad) / 100;
+      for (let v = 0; v <= 100; v += 2) { const y = c.height - pad - v * per; const w = v % 10 === 0 ? c.width * .45 : c.width * .22; ctx.fillRect(0, y - 1, w, 3); if (v % 10 === 0) { ctx.font = `700 26px ${FONT}`; ctx.direction = 'ltr'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(String(v), w + 4, y); } }
+      scale.userData.tex.needsUpdate = true; }
+    const lab = canvasPlane(.1, .03, 1200); lab.position.set(0, .295, .036); cyl.add(lab);
+    txt(lab.userData.ctx, 'mL 100', lab.userData.canvas.width / 2, 0, { size: 26, weight: 700, align: 'center', color: '#dfe9ef' }); lab.userData.tex.needsUpdate = true;
+    // الأجسام على صينية
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(.4, .01, .14), mat(0x3b4b57)); tray.position.set(.42, BENCH_Y + .005, -.72); g.add(tray);
+    const objs = OBJ.map((d, i) => {
+      const m = new THREE.Mesh(d.geo, mat(d.col, 1, { metalness: d.metal || 0, roughness: d.metal ? .35 : .9 })); m.scale.set(...d.sc);
+      const home = new THREE.Vector3(.28 + i * .095, BENCH_Y + .03, -.72); m.position.copy(home); g.add(m);
+      const tag = canvasPlane(.09, .03, 2000); tag.position.set(home.x, BENCH_Y + .012, -.635); tag.rotation.x = -1.1; g.add(tag);
+      txt(tag.userData.ctx, d.n, tag.userData.canvas.width / 2, 0, { size: 22, weight: 700, align: 'center' }); tag.userData.tex.needsUpdate = true;
+      const o = { ...d, mesh: m, home, where: 'tray' };
+      m.add(proxy(new THREE.SphereGeometry(.035, 8, 6), () => select(o), m));
+      return o;
+    });
+    let cur = null, busy = false, answered = false;
+    const res = new Map();
+    function moveTo(o, p, dur, done) { const a = o.mesh.position.clone(); tween(dur, t => { const k = ease(t); o.mesh.position.lerpVectors(a, p, k); o.mesh.position.y += Math.sin(Math.PI * k) * .08; }, done); }
+    function putBack(o, done) { if (o.where === 'cyl') tween(.6, t => setLevel(V0 + o.V * (1 - t))); mass = 0; drawBal(); moveTo(o, o.home, .7, () => { o.where = 'tray'; done?.(); }); }
+    function select(o) {
+      if (busy) return; beep(620);
+      if (cur === o) { if (o.where === 'bal') return toCyl(); return; }
+      busy = true;
+      const go = () => { cur = o; moveTo(o, new THREE.Vector3(-.48, BENCH_Y + .078, -.82), .8, () => { o.where = 'bal'; mass = o.m; drawBal(); busy = false; beep(900, .05);
+        setInfo(`كتلة ${o.n} = ${o.m.toFixed(1)} g`, `سجّلنا الكتلة في الجدول. قراءة الماء في المخبار الآن ${V0} mL.\nاضغط «أنزله في المخبار» (أو انقر على الجسم مرة أخرى) لإنزاله برفق في الماء وقياس حجمه بالإزاحة.`, st.tag);
+        res.set(o.n, { m: o.m }); drawSide(); }); };
+      if (cur && cur !== o) { const p = cur; cur = null; putBack(p, go); } else go();
+    }
+    function toCyl() {
+      if (busy || !cur || cur.where !== 'bal') { if (!cur) { bad(); setInfo('اختر جسمًا أولًا', 'انقر على أحد الأجسام فوق الصينية لوضعه على الميزان.', st.tag); } return; }
+      busy = true; const o = cur; mass = 0; drawBal(); beep(520);
+      moveTo(o, new THREE.Vector3(0, BENCH_Y + .36, -.86), .7, () => {
+        const a = o.mesh.position.clone(), b = new THREE.Vector3(0, BENCH_Y + CY0 + .022, -.86);
+        tween(1.6, t => { o.mesh.position.lerpVectors(a, b, ease(t)); const sub = Math.max(0, Math.min(1, (V0 * MLH + CY0 + .03 - (o.mesh.position.y - BENCH_Y)) / .05)); setLevel(V0 + o.V * sub); }, () => {
+          setLevel(V0 + o.V); o.where = 'cyl'; busy = false; good();
+          const V2 = V0 + o.V, rho = o.m / o.V; res.set(o.n, { m: o.m, V2, V: o.V, rho }); drawSide();
+          setInfo(`حجم ${o.n} = ${V2} − ${V0} = ${o.V} cm³`, `ارتفع مستوى الماء من ${V0} mL إلى ${V2} mL. الحجم المُزاح يساوي حجم الجسم (1 mL = 1 cm³).\nالكثافة = الكتلة ÷ الحجم = ${o.m.toFixed(1)} ÷ ${o.V} = ${rho.toFixed(1)} g/cm³.\nاقرأ المخبار دائمًا وعينك في مستوى أسفل سطح الماء المنحني (الهلالة).`, st.tag);
+        });
+      });
+    }
+    function drawSide() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'جدول النتائج', W - 24, 10, { size: 30, weight: 700 });
+      const cols = [W - 26, W - 190, W - 290, W - 390, W - 480];
+      ['الجسم', 'm (g)', 'V₂ (mL)', 'V (cm³)', 'ρ (g/cm³)'].forEach((h, i) => txt(ctx, h, cols[i], 58, { size: 18, weight: 700, color: '#9fb2bf' }));
+      OBJ.forEach((d, i) => { const r = res.get(d.n) || {}; const y = 90 + i * 36; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(14, y - 3, W - 28, 34);
+        txt(ctx, d.n, cols[0], y, { size: 20 });
+        ltr(ctx, r.m ? r.m.toFixed(1) : '—', cols[1] - 30, y, 20); ltr(ctx, r.V2 ? String(r.V2) : '—', cols[2] - 35, y, 20); ltr(ctx, r.V ? String(r.V) : '—', cols[3] - 35, y, 20); ltr(ctx, r.rho ? r.rho.toFixed(1) : '—', cols[4] - 40, y, 20, '#f6ad1b', 'center', 700); });
+      txt(ctx, `قراءة الماء قبل الإنزال V₁ = ${V0} mL`, W - 26, 240, { size: 19, color: '#c9d6de' });
+      txt(ctx, 'كثافات مرجعية (g/cm³)', W - 26, 290, { size: 22, weight: 700 });
+      [['الماء', 1.0], ['الحجر (الغرانيت)', 2.7], ['الألومنيوم', 2.7], ['الحديد', 7.9], ['النحاس', 8.9], ['الرصاص', 11.3]].forEach(([n, v], i) => { const x = i % 2 ? W / 2 - 10 : W - 26, y = 330 + Math.floor(i / 2) * 36; txt(ctx, n, x, y, { size: 19, color: '#c9d6de' }); ltr(ctx, v.toFixed(1), x - 200, y, 19, '#fff', 'center', 700); });
+      const u = res.get('جسم مجهول');
+      if (u && u.rho) { txt(ctx, 'من أي مادة صُنع الجسم المجهول؟', W - 26, H - 80, { size: 21, weight: 700, color: '#f6ad1b' }); showQuiz(qBtns); } else sideBtns.clear();
+      sideP.userData.tex.needsUpdate = true;
+    }
+    const qBtns = quiz(st, [['الألومنيوم', false], ['الحديد', false], ['النحاس', true]], ok => {
+      if (answered) return; answered = ok; (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة' : 'قارن الكثافة المقيسة بالجدول المرجعي', ok ? 'كثافة الجسم المجهول ≈ 8.9 g/cm³ وهي كثافة النحاس. الكثافة خاصية مميزة للمادة لا تعتمد على شكل الجسم أو حجمه، لذلك نستخدمها للتعرف على المواد.' : 'احسب الكثافة من الجدول: الكتلة ÷ الحجم، ثم ابحث عن أقرب قيمة في قائمة الكثافات المرجعية.', st.tag);
+    });
+    const bDrop = button('أنزله في المخبار', .24, .062, toCyl, { bg: '#1f9d6b' });
+    const bBack = button('أعد الجسم', .2, .062, () => { if (busy || !cur) return; busy = true; const p = cur; cur = null; putBack(p, () => { busy = false; }); beep(450); }, { bg: '#2b6cb0' });
+    const bClr = button('مسح الجدول', .2, .062, () => { if (busy) return; res.clear(); answered = false; drawSide(); beep(400); }, { bg: '#5a6772' });
+    row(st.consoleG, [bDrop, bBack, bClr], 0, .22);
+    setLevel(V0); drawBal();
+    st.showSide = () => { side.visible = true; drawSide(); };
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: إيجاد كثافة أجسام غير منتظمة الشكل.\n١) انقر على جسم فوق الصينية لوضعه على الميزان وقياس كتلته.\n٢) أنزله في المخبار المدرج الذي يحتوي على 50 mL من الماء، واقرأ الحجم الجديد.\n٣) الكثافة = الكتلة ÷ الحجم. في النهاية حدّد مادة الجسم المجهول.', this.tag);
+  },
+});
+
+// ===== المحطة ٤: استقصاء التوصيل الحراري =====
+makeStation({
+  key: 'cond', title: 'مقارنة التوصيل الحراري في مواد مختلفة', tag: 'النشاط ٩-١',
+  build(st) {
+    const g = st.group, RODL = .5, X0 = -.3, Y = BENCH_Y + .2, K = 180, TMAX = 600, SPEED = 25;
+    const RODS = [
+      { n: 'النحاس', col: 0xc8733a, k: 1, z: -1.0 },
+      { n: 'الألومنيوم', col: 0xcfd6dc, k: .87, z: -.91 },
+      { n: 'النحاس الأصفر', col: 0xd4b04a, k: .31, z: -.82 },
+      { n: 'الفولاذ', col: 0x7d858c, k: .11, z: -.73 },
+      { n: 'الزجاج', col: 0xbfe6f2, k: .004, z: -.64, op: .6 },
+    ];
+    const PINS = [.1, .2, .3, .4];
+    // كتلة التسخين واللهب
+    const block = new THREE.Mesh(new THREE.BoxGeometry(.07, .06, .46), mat(0x6e3b1f, 1, { metalness: .5 })); block.position.set(X0 - .03, Y, -.82); g.add(block);
+    [-.62, -1.02].forEach(z => { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .2, 8), metal()); leg.position.set(X0 - .03, BENCH_Y + .1, z); g.add(leg); });
+    const farSup = new THREE.Mesh(new THREE.BoxGeometry(.03, .2, .46), mat(0x8a5a36)); farSup.position.set(X0 + RODL + .02, BENCH_Y + .1, -.82); g.add(farSup);
+    const burner = new THREE.Group(); burner.position.set(X0 - .03, BENCH_Y, -.82); g.add(burner);
+    const bBase = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, .015, 24), darkM()); bBase.position.y = .0075; burner.add(bBase);
+    const bTube = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .11, 16), metal()); bTube.position.y = .07; burner.add(bTube);
+    const flameO = new THREE.Mesh(new THREE.ConeGeometry(.018, .07, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x4aa3ff, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }));
+    flameO.position.y = .16; burner.add(flameO);
+    const flameI = new THREE.Mesh(new THREE.ConeGeometry(.009, .035, 12), new THREE.MeshBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: .8 }));
+    flameI.position.y = .145; burner.add(flameI);
+    flameO.visible = flameI.visible = false;
+    const SEG = 16;
+    const rods = RODS.map(d => {
+      const segs = [];
+      for (let i = 0; i < SEG; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, RODL / SEG + .0005, 12), mat(d.col, d.op || 1, { metalness: d.op ? 0 : .6, roughness: .35, emissive: 0x000000 })); m.rotation.z = Math.PI / 2; m.position.set(X0 + (i + .5) * RODL / SEG, Y, d.z); g.add(m); segs.push(m); }
+      const pins = PINS.map(x => {
+        const p = new THREE.Group(); p.position.set(X0 + x, Y - .008, d.z); g.add(p);
+        const wax = new THREE.Mesh(new THREE.SphereGeometry(.007, 10, 8), mat(0xf7f0d0)); wax.position.y = -.002; p.add(wax);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(.0015, .0015, .045, 6), metal()); pin.position.y = -.026; p.add(pin);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(.003, 8, 6), mat(0xc0392b)); head.position.y = -.05; p.add(head);
+        return { x, p, wax, fell: null, tFall: K * (x / .4) ** 2 / d.k };
+      });
+      const lab = canvasPlane(.16, .035, 1000); lab.position.set(X0 + RODL + .13, Y, d.z); lab.rotation.y = 0; g.add(lab);
+      txt(lab.userData.ctx, d.n, lab.userData.canvas.width - 6, 0, { size: 26, weight: 700 }); lab.userData.tex.needsUpdate = true;
+      return { ...d, segs, pins };
+    });
+    const erfc = x => { const t = 1 / (1 + .5 * Math.abs(x)); const y = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (.37409196 + t * (.09678418 + t * (-.18628806 + t * (.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-.82215223 + t * .17087277))))))))); return x >= 0 ? y : 2 - y; };
+    const temp = (r, x, t) => t <= 0 ? 25 : 25 + 375 * erfc(1.21 * (x / .4) / Math.sqrt(t * r.k / K));
+    const heat = new THREE.Color(0xff5a1f), tmpC = new THREE.Color();
+    let simT = 0, running = false, done = false, answered = false;
+    function paint() {
+      rods.forEach(r => r.segs.forEach((m, i) => { const T = temp(r, (i + .5) * RODL / SEG * .4 / .4, simT); const k = Math.max(0, Math.min(1, (T - 25) / 375)); tmpC.set(r.col).lerp(heat, k * .75); m.material.color.copy(tmpC); m.material.emissive.setRGB(k > .55 ? (k - .55) * 1.4 : 0, 0, 0); }));
+    }
+    function resetAll() {
+      running = false; done = false; simT = 0; flameO.visible = flameI.visible = false;
+      rods.forEach(r => r.pins.forEach(p => { p.fell = null; p.p.position.set(X0 + p.x, Y - .008, r.z); p.p.rotation.set(0, 0, 0); p.wax.visible = true; }));
+      paint(); drawSide();
+    }
+    function start() {
+      if (running) return; if (done) resetAll(); running = true; flameO.visible = flameI.visible = true; beep(300, .3, 'sawtooth', .03);
+      setInfo('التسخين جارٍ…', 'الزمن مُسرّع. راقب الدبابيس: عندما تصل الحرارة إلى موضع الشمع ينصهر ويسقط الدبوس.\nأي قضيب تسقط دبابيسه أولًا؟', st.tag);
+    }
+    function drawSide() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'زمن سقوط الدبابيس (دقيقة:ثانية)', W - 24, 10, { size: 26, weight: 700 });
+      ltr(ctx, `t = ${fmtT(simT)}`, 90, 14, 26, '#f6ad1b', 'center', 700);
+      const cols = [W - 26, W - 230, W - 320, W - 410, W - 500];
+      txt(ctx, 'القضيب', cols[0], 62, { size: 18, weight: 700, color: '#9fb2bf' });
+      PINS.forEach((x, i) => ltr(ctx, `${Math.round(x * 20)} cm`, cols[i + 1] + 30, 62, 18, '#9fb2bf', 'center', 700));
+      rods.forEach((r, i) => { const y = 96 + i * 40; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(14, y - 4, W - 28, 38);
+        txt(ctx, r.n, cols[0], y, { size: 21 });
+        r.pins.forEach((p, j) => ltr(ctx, p.fell != null ? fmtT(p.fell) : '—', cols[j + 1] + 30, y, 21, p.fell != null ? '#7ee2b8' : '#6f8290', 'center', 700)); });
+      txt(ctx, 'اختبار عادل: القضبان متساوية في الطول والسُّمك، والدبابيس مثبتة بالكمية نفسها من الشمع وعلى المسافات نفسها، وكلها تُسخَّن من الطرف نفسه.', W - 26, 310, { size: 18, color: '#c9d6de', maxW: W - 50 });
+      if (done) txt(ctx, 'أي المواد أفضل موصل للحرارة؟', W - 26, H - 80, { size: 21, weight: 700, color: '#f6ad1b' });
+      sideP.userData.tex.needsUpdate = true;
+      if (done) showQuiz(qBtns); else sideBtns.clear();
+    }
+    const qBtns = quiz(st, [['النحاس', true], ['الفولاذ', false], ['الزجاج', false]], ok => {
+      if (answered) return; answered = ok; (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة' : 'انظر إلى القضيب الذي سقطت دبابيسه أسرع', ok ? 'النحاس أفضل موصل هنا، يليه الألومنيوم ثم النحاس الأصفر ثم الفولاذ. أما الزجاج فعازل لم يسقط منه أي دبوس.\nالفلزات موصلات جيدة لأنها تحتوي على إلكترونات حرة تنقل الطاقة بسرعة، إضافة إلى اهتزاز الجسيمات ونقلها الطاقة إلى جاراتها.' : 'الموصل الجيد ينقل الطاقة بسرعة، فتصل الحرارة إلى الشمع البعيد عن اللهب في وقت أقصر.', st.tag);
+    });
+    let lastDraw = 0;
+    st.update = (dt) => {
+      if (!running) return;
+      simT = Math.min(simT + dt * SPEED, TMAX);
+      flameO.scale.set(1 + Math.random() * .1, 1 + Math.random() * .15, 1);
+      paint();
+      rods.forEach(r => r.pins.forEach(p => {
+        if (p.fell == null && simT >= p.tFall) {
+          p.fell = simT; p.wax.visible = false; beep(1000 + Math.random() * 300, .04, 'triangle', .04);
+          const a = p.p.position.clone(); tween(.45, t => { p.p.position.set(a.x, a.y - (a.y - BENCH_Y - .005) * t * t, a.z); p.p.rotation.z = t * 1.4; });
+        }
+      }));
+      if (simT - lastDraw > 5) { lastDraw = simT; drawSide(); }
+      if (simT >= TMAX) { running = false; done = true; flameO.visible = flameI.visible = false; good(); drawSide();
+        setInfo('انتهى التسخين (10 دقائق)', 'رتّب المواد حسب سرعة سقوط الدبابيس من الجدول على يمينك، ثم أجب عن السؤال أسفله.', st.tag); }
+    };
+    const bGo = button('أشعل الموقد', .2, .062, start, { bg: '#c0392b' });
+    const bRst = button('إعادة التجربة', .2, .062, () => { resetAll(); beep(450); st.enter(); }, { bg: '#5a6772' });
+    row(st.consoleG, [bGo, bRst]);
+    st.exit = () => { resetAll(); };
+    st.showSide = () => { side.visible = true; drawSide(); };
+    paint();
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: مقارنة سرعة توصيل الحرارة في قضبان من مواد مختلفة.\nثُبّتت دبابيس بالشمع على كل قضيب على أبعاد 2 و4 و6 و8 cm من الطرف الساخن.\nاضغط «أشعل الموقد» وسجّل زمن سقوط كل دبوس (الزمن مُسرّع، والتجربة تستمر 10 دقائق).', this.tag);
+  },
+});
+
+// أزرار القائمة
+const navButtons = [];
+[['البندول', 0], ['قياس السرعة', 1], ['الكثافة بالإزاحة', 2], ['التوصيل الحراري', 3], ['الشاشة الرئيسية', -1]].forEach(([label, i], k) => {
+  const st = stations[i] || null;
+  const b = button(label, .36, .075, () => { beep(620); enterStation(st); }, { bg: i < 0 ? '#5a6772' : '#2b6cb0' });
+  b.userData.st = st; b.position.set(0, .245 - k * .09, 0); nav.add(b); navButtons.push(b);
+});
+const hUp = button('رفع الطاولة', .17, .06, () => { world.position.y = Math.min(world.position.y + .05, .4); beep(700); }, { bg: '#3b4b57' });
+const hDn = button('خفض الطاولة', .17, .06, () => { world.position.y = Math.max(world.position.y - .05, -.4); beep(500); }, { bg: '#3b4b57' });
+hUp.position.set(.095, -.31, 0); hDn.position.set(-.095, -.31, 0); nav.add(hUp, hDn);
+
+// ---------- أذرع التحكم واليدان ----------
+const cmf = new XRControllerModelFactory(), hmf = new XRHandModelFactory();
+const pointers = [];
+const tmpM = new THREE.Matrix4();
+function handleSelect(origin, dir) {
+  if (current?.onAnySelect?.()) return;
+  const h = pick(origin, dir);
+  if (h) h.object.userData.onSelect?.();
+}
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x9be7ff }));
+  line.scale.z = 2; c.add(line);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf6ad1b })); dot.visible = false; scene.add(dot);
+  c.userData.line = line; c.userData.dot = dot;
+  c.addEventListener('connected', e => { c.userData.connected = true; line.visible = true; });
+  c.addEventListener('disconnected', () => { c.userData.connected = false; dot.visible = false; });
+  c.addEventListener('select', () => { const { o, d } = rayOf(c); handleSelect(o, d); });
+  scene.add(c); pointers.push(c);
+  const grip = renderer.xr.getControllerGrip(i); grip.add(cmf.createControllerModel(grip)); scene.add(grip);
+  const hand = renderer.xr.getHand(i); hand.add(hmf.createHandModel(hand, 'mesh')); scene.add(hand);
+}
+function rayOf(c) {
+  tmpM.identity().extractRotation(c.matrixWorld);
+  const o = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+  const d = new THREE.Vector3(0, 0, -1).applyMatrix4(tmpM).normalize();
+  return { o, d };
+}
+
+// الفأرة واللمس على الحاسوب
+const mouse = new THREE.Vector2(); let down = null, mouseIn = false;
+canvas.addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); mouseIn = true; });
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  raycaster.setFromCamera(mouse, camera);
+  handleSelect(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
+});
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); current?.onAnySelect?.(); } });
+
+// تأثير التحويم
+let hovered = new Set();
+function updateHover() {
+  const now = new Set();
+  if (renderer.xr.isPresenting) {
+    for (const c of pointers) {
+      if (!c.userData.connected) continue;
+      const { o, d } = rayOf(c); const h = pick(o, d);
+      c.userData.line.scale.z = h ? h.distance : 2;
+      c.userData.dot.visible = !!h; if (h) { c.userData.dot.position.copy(h.point); now.add(h.object.userData.hoverTarget); }
+    }
+  } else if (mouseIn) {
+    raycaster.setFromCamera(mouse, camera); const h = pick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
+    if (h) now.add(h.object.userData.hoverTarget);
+    canvas.style.cursor = h ? 'pointer' : 'grab';
+  }
+  for (const o of hovered) if (!now.has(o)) o.scale.divideScalar(1.07);
+  for (const o of now) if (!hovered.has(o)) o.scale.multiplyScalar(1.07);
+  hovered = now;
+}
+
+// ---------- الدخول إلى الواقع الافتراضي / المختلط ----------
+const bvr = document.getElementById('bvr'), bar = document.getElementById('bar'), msgt = document.getElementById('msgt');
+async function startXR(mode) {
+  try {
+    const session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'hand-tracking'] });
+    const ar = mode === 'immersive-ar';
+    scene.background = ar ? null : BG; room.visible = !ar;
+    renderer.setClearAlpha(ar ? 0 : 1);
+    session.addEventListener('end', () => { scene.background = BG; room.visible = true; renderer.setClearAlpha(1); });
+    await renderer.xr.setSession(session);
+  } catch (e) { msgt.textContent = 'تعذّر بدء الجلسة: ' + (e && e.message ? e.message : e); }
+}
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => { bvr.disabled = !ok; if (!ok) bvr.textContent = 'الواقع الافتراضي غير متاح هنا'; }).catch(() => {});
+  navigator.xr.isSessionSupported('immersive-ar').then(ok => { bar.disabled = !ok; if (!ok) bar.style.display = 'none'; }).catch(() => { bar.style.display = 'none'; });
+} else { bvr.textContent = 'افتح الصفحة في متصفح نظارة ميتا'; bar.style.display = 'none'; }
+bvr.onclick = () => startXR('immersive-vr');
+bar.onclick = () => startXR('immersive-ar');
+
+// ---------- الحلقة ----------
+enterStation(null);
+document.getElementById('load').remove();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05), time = clock.elapsedTime;
+  for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t = Math.min(tw.t + dt / tw.dur, 1); tw.fn(tw.t); if (tw.t >= 1) { tweens.splice(i, 1); tw.done?.(); } }
+  for (const st of stations) if (st.group.visible) st.update?.(dt, time);
+  if (!renderer.xr.isPresenting) orbit.update();
+  updateHover();
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>

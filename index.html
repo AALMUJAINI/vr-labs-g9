@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المختبرات الافتراضية للصف التاسع</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:#0f172a;color:#f1f5f9;display:flex;flex-direction:column;align-items:center;padding:48px 20px}
+  h1{font-size:2.2rem;margin:0 0 8px;text-align:center}
+  p.sub{color:#94a3b8;margin:0 0 40px;text-align:center;font-size:1.1rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;width:100%;max-width:960px}
+  a.card{display:block;text-decoration:none;color:inherit;background:#1e293b;border:2px solid #334155;border-radius:20px;padding:36px 28px;text-align:center;transition:transform .15s,border-color .15s}
+  a.card:hover,a.card:focus{transform:translateY(-4px);border-color:var(--c);outline:none}
+  .icon{font-size:4rem;line-height:1}
+  .card h2{margin:16px 0 8px;font-size:1.7rem;color:var(--c)}
+  .card span{color:#cbd5e1;font-size:1.05rem}
+  footer{margin-top:48px;color:#64748b;font-size:.95rem;text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+  <h1>المختبرات الافتراضية للصف التاسع</h1>
+  <p class="sub">اختر المختبر، ثم اضغط زر «الدخول إلى الواقع الافتراضي» داخل الصفحة على نظارة ميتا كويست</p>
+  <div class="grid">
+    <a class="card" href="biology/" style="--c:#4ade80"><div class="icon">🧬</div><h2>الأحياء</h2><span>مختبر الأحياء الافتراضي</span></a>
+    <a class="card" href="chemistry/" style="--c:#60a5fa"><div class="icon">⚗️</div><h2>الكيمياء</h2><span>مختبر الكيمياء الافتراضي</span></a>
+    <a class="card" href="physics/" style="--c:#f59e0b"><div class="icon">⚛️</div><h2>الفيزياء</h2><span>مختبر الفيزياء الافتراضي</span></a>
+  </div>
+  <footer>تعمل المختبرات في متصفح نظارة Meta Quest وفي أي متصفح حديث على الحاسوب</footer>
+</body>
+</html>

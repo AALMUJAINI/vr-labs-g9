@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مختبر الأحياء الافتراضي للصف التاسع</title>
+<meta name="claude:search" content="مختبر أحياء ثلاثي الأبعاد بالواقع الافتراضي لطلاب الصف التاسع يعمل على نظارات ميتا كويست وفي المتصفح. يضم أربع محطات تفاعلية: المجهر وتراكيب الخلية، والكشف عن مكونات الغذاء، والأسموزية في شرائح البطاطس، وقياس زمن رد الفعل بالمسطرة. يشبه مختبرًا مدرسيًا افتراضيًا بطاولة وأجهزة ولوحات عربية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 Cairo,Tahoma,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;display:block;width:100%;height:100%}
+#hud{position:fixed;top:12px;right:12px;left:12px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none;flex-wrap:wrap}
+#hud>*{pointer-events:auto}
+#brand{background:rgba(10,22,30,.82);padding:10px 16px;border-radius:12px;max-width:460px}
+#brand h1{margin:0;font-size:20px;line-height:1.3}
+#brand p{margin:4px 0 0;font-size:14px;color:#b8c7d1}
+#xr{display:flex;gap:8px;flex-wrap:wrap}
+#xr button{font:700 16px Cairo,Tahoma,sans-serif;min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#1f9d6b;color:#fff;cursor:pointer}
+#xr button.ar{background:#2b6cb0}
+#xr button:disabled{background:#4a5560;color:#c9d1d6;cursor:not-allowed}
+#xr button:focus-visible{outline:3px solid #f6ad1b;outline-offset:2px}
+#msg{position:fixed;bottom:12px;right:12px;left:12px;text-align:center;font-size:14px;color:#c9d6de;pointer-events:none}
+#msg span{background:rgba(10,22,30,.8);padding:6px 12px;border-radius:10px;display:inline-block}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0f1c24;font-size:18px;z-index:5}
+</style>
+</head>
+<body>
+<div id="load">جارٍ تحميل المختبر الافتراضي…</div>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="brand"><h1>مختبر الأحياء الافتراضي · الصف التاسع</h1><p>أربع محطات من كتاب الطالب. على النظارة: اضغط «ادخل الواقع الافتراضي». على الحاسوب: اسحب للتدوير وانقر على الأزرار.</p></div>
+  <div id="xr"><button id="bvr" disabled>ادخل الواقع الافتراضي</button><button id="bar" class="ar" disabled>الواقع المختلط</button></div>
+</div>
+<div id="msg"><span id="msgt">وجّه الشعاع نحو أي زر واضغط الزناد، أو اقرص بالإبهام والسبابة عند تتبع اليدين.</span></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+
+const FONT = "Cairo, 'Noto Sans Arabic', Tahoma, sans-serif";
+try { await Promise.race([Promise.all([document.fonts.load(`700 40px Cairo`, 'عربي'), document.fonts.load(`400 40px Cairo`, 'عربي')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+
+// ---------- أساسيات المشهد ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+
+const scene = new THREE.Scene();
+const BG = new THREE.Color(0x1b2a33);
+scene.background = BG;
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.02, 50);
+camera.position.set(0, 1.5, 1.05);
+const orbit = new OrbitControls(camera, canvas);
+orbit.target.set(0, 1.25, -0.85);
+orbit.enableDamping = true;
+orbit.maxDistance = 3; orbit.minDistance = 0.3;
+orbit.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(1, 3, 1.5);
+scene.add(sun);
+
+// الغرفة
+const room = new THREE.Group(); scene.add(room);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 48), new THREE.MeshStandardMaterial({ color: 0x2c3e48, roughness: .9 }));
+floor.rotation.x = -Math.PI / 2; room.add(floor);
+const grid = new THREE.GridHelper(12, 24, 0x4b6573, 0x38505d); grid.position.y = 0.002; room.add(grid);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.2), new THREE.MeshStandardMaterial({ color: 0x24404d, roughness: 1 }));
+wall.position.set(0, 1.6, -2.2); room.add(wall);
+
+// كل ما يتحرك مع ضبط الارتفاع
+const world = new THREE.Group(); scene.add(world);
+
+// الطاولة
+const bench = new THREE.Group(); world.add(bench);
+const benchTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.75), new THREE.MeshStandardMaterial({ color: 0xf1f3f4, roughness: .5 }));
+benchTop.position.set(0, 0.825, -0.85); bench.add(benchTop);
+const cab = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.78, 0.66), new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: .8 }));
+cab.position.set(0, 0.4, -0.86); bench.add(cab);
+const BENCH_Y = 0.85;
+
+// ---------- أدوات الرسم على اللوحات ----------
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function wrap(ctx, str, maxW) {
+  const out = [];
+  for (const para of String(str).split('\n')) {
+    let line = '';
+    for (const w of para.split(' ')) {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function txt(ctx, str, x, y, o = {}) {
+  const { size = 32, weight = 400, color = '#fff', align = 'right', maxW = 1e9, lh = 1.55 } = o;
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.direction = 'rtl'; ctx.textBaseline = 'top';
+  const lines = wrap(ctx, str, maxW);
+  lines.forEach((l, i) => ctx.fillText(l, x, y + i * size * lh));
+  return y + lines.length * size * lh;
+}
+function canvasPlane(w, h, ppm = 800) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * ppm); c.height = Math.round(h * ppm);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  Object.assign(m.userData, { ctx: c.getContext('2d'), canvas: c, tex });
+  return m;
+}
+
+// ---------- نظام التفاعل ----------
+const interactives = [];
+const raycaster = new THREE.Raycaster();
+function worldVisible(o) { while (o) { if (!o.visible) return false; if (o === scene) return true; o = o.parent; } return false; }
+function pick(origin, dir) {
+  raycaster.set(origin, dir); raycaster.far = 8;
+  for (const h of raycaster.intersectObjects(interactives, false)) if (worldVisible(h.object)) return h;
+  return null;
+}
+function clickable(obj, onSelect, hoverTarget) { obj.userData.onSelect = onSelect; obj.userData.hoverTarget = hoverTarget || obj; interactives.push(obj); return obj; }
+const hitMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function proxy(geom, onSelect, hoverTarget) { return clickable(new THREE.Mesh(geom, hitMat), onSelect, hoverTarget); }
+
+function button(label, w, h, onSelect, o = {}) {
+  const m = canvasPlane(w, h, 700);
+  m.userData.state = { label, bg: o.bg || '#2b6cb0', fg: '#fff', active: false };
+  m.userData.redraw = () => {
+    const { ctx, canvas: c, state: s } = m.userData;
+    ctx.clearRect(0, 0, c.width, c.height);
+    rr(ctx, 4, 4, c.width - 8, c.height - 8, c.height * 0.3);
+    ctx.fillStyle = s.active ? '#f6ad1b' : s.bg; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.stroke();
+    let fs = o.size || c.height * 0.44;
+    ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    do { ctx.font = `700 ${fs}px ${FONT}`; fs -= 2; } while (ctx.measureText(s.label).width > c.width * 0.88 && fs > 10);
+    ctx.fillStyle = s.active ? '#1a1a1a' : s.fg;
+    ctx.fillText(s.label, c.width / 2, c.height / 2 + 2);
+    m.userData.tex.needsUpdate = true;
+  };
+  m.userData.set = (p) => { Object.assign(m.userData.state, p); m.userData.redraw(); };
+  m.userData.redraw();
+  return clickable(m, onSelect);
+}
+
+// صوت بسيط
+let actx;
+function beep(f = 660, d = 0.08, type = 'sine', vol = 0.08) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = vol;
+    o.connect(g).connect(actx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.stop(actx.currentTime + d + 0.02);
+  } catch (e) {}
+}
+const good = () => { beep(660, .09); setTimeout(() => beep(880, .12), 90); };
+const bad = () => beep(180, .2, 'square', .05);
+
+// حركات بسيطة
+const tweens = [];
+function tween(dur, fn, done) { tweens.push({ t: 0, dur, fn, done }); }
+const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+
+// ---------- اللوحات الثابتة ----------
+const info = canvasPlane(1.5, 0.6, 720);
+info.position.set(0, 1.8, -1.32); world.add(info);
+function setInfo(title, body, tag) {
+  const { ctx, canvas: c } = info.userData;
+  ctx.clearRect(0, 0, c.width, c.height);
+  rr(ctx, 0, 0, c.width, c.height, 36); ctx.fillStyle = 'rgba(12,28,38,.93)'; ctx.fill();
+  ctx.fillStyle = '#1f9d6b'; rr(ctx, 0, 0, c.width, 92, [36, 36, 0, 0]); ctx.fill();
+  txt(ctx, title, c.width - 40, 14, { size: 44, weight: 700 });
+  if (tag) txt(ctx, tag, 40, 26, { size: 28, color: '#d9f7ea', align: 'left' });
+  txt(ctx, body, c.width - 40, 116, { size: 31, maxW: c.width - 80, color: '#e8eef2' });
+  info.userData.tex.needsUpdate = true;
+}
+
+// لوحة جانبية (نتائج / رسم بياني)
+const side = new THREE.Group(); side.position.set(1.02, 1.32, -0.82); side.rotation.y = -0.75; world.add(side);
+const sideP = canvasPlane(0.72, 0.72, 800); side.add(sideP);
+const sideBtns = new THREE.Group(); sideBtns.position.z = 0.005; side.add(sideBtns);
+function sideClear() {
+  const { ctx, canvas: c } = sideP.userData;
+  ctx.clearRect(0, 0, c.width, c.height);
+  rr(ctx, 0, 0, c.width, c.height, 30); ctx.fillStyle = 'rgba(12,28,38,.93)'; ctx.fill();
+  return { ctx, W: c.width, H: c.height };
+}
+
+// قائمة المحطات (يسار)
+const nav = new THREE.Group(); nav.position.set(-1.0, 1.35, -0.82); nav.rotation.y = 0.75; world.add(nav);
+const navBg = canvasPlane(0.42, 0.74, 600); navBg.position.z = -0.004; nav.add(navBg);
+{ const { ctx, canvas: c } = navBg.userData; rr(ctx, 0, 0, c.width, c.height, 26); ctx.fillStyle = 'rgba(12,28,38,.9)'; ctx.fill(); txt(ctx, 'المحطات', c.width - 24, 14, { size: 34, weight: 700 }); navBg.userData.tex.needsUpdate = true; }
+
+// لوحة التحكم على حافة الطاولة
+const consoleG = new THREE.Group(); consoleG.position.set(0, 0.9, -0.5); consoleG.rotation.x = -0.95; world.add(consoleG);
+
+function layoutRow(group, items, w = 0.2, h = 0.062, gap = 0.016) {
+  const total = items.length * w + (items.length - 1) * gap;
+  items.forEach((b, i) => { b.position.set(total / 2 - w / 2 - i * (w + gap), 0, 0); group.add(b); });
+}
+
+// ---------- المحطات ----------
+const stations = [];
+let current = null;
+
+function enterStation(st) {
+  if (current) { current.group.visible = false; current.consoleG.visible = false; current.exit?.(); }
+  current = st;
+  navButtons.forEach(b => b.userData.set({ active: b.userData.st === st }));
+  side.visible = false; sideBtns.clear();
+  if (!st) { setInfo('مرحبًا بك في مختبر الأحياء الافتراضي', 'اختر محطة من القائمة على يسارك. كل محطة تحاكي نشاطًا من كتاب الطالب للصف التاسع.\nالتحكم: وجّه الشعاع الخارج من يدك نحو الزر أو الأداة ثم اضغط الزناد، أو اقرص بإصبعي الإبهام والسبابة إن كنت تستخدم يديك دون أذرع التحكم.\nلوحة الأزرار الخاصة بكل محطة موجودة على الحافة الأمامية للطاولة أمامك.', 'الصف التاسع'); return; }
+  st.group.visible = true; st.consoleG.visible = true; st.enter();
+}
+
+function makeStation(def) {
+  const st = { ...def, group: new THREE.Group(), consoleG: new THREE.Group() };
+  st.group.visible = false; st.consoleG.visible = false;
+  world.add(st.group); consoleG.add(st.consoleG);
+  stations.push(st);
+  def.build(st);
+  return st;
+}
+
+// ===== المحطة ١: المجهر والخلايا =====
+const PARTS = {
+  wall: { n: 'الجدار الخلوي', d: 'طبقة من السليلوز خارج غشاء الخلية النباتية. تدعم الخلية وتحافظ على شكلها، وهو منفذ كليًا يسمح بمرور الماء والمواد المذابة.' },
+  mem: { n: 'غشاء الخلية', d: 'غشاء رقيق يحيط بالسيتوبلازم. منفذ جزئيًا: يتحكم في المواد التي تدخل الخلية وتخرج منها.' },
+  cyto: { n: 'السيتوبلازم', d: 'مادة هلامية تملأ الخلية، وتحدث فيها معظم التفاعلات الكيميائية (الأيضية).' },
+  nuc: { n: 'النواة', d: 'تحتوي على الكروموسومات المكوّنة من DNA، وتتحكم في أنشطة الخلية.' },
+  vac: { n: 'الفجوة العصارية', d: 'فجوة كبيرة دائمة مملوءة بالعصارة الخلوية (ماء وسكريات وأملاح). تساعد على بقاء الخلية منتفخة وصلبة.' },
+  chl: { n: 'البلاستيدات الخضراء', d: 'تحتوي على صبغة الكلوروفيل التي تمتص طاقة الضوء لصنع الغذاء في عملية البناء الضوئي.' },
+  mit: { n: 'الميتوكوندريا', d: 'تحدث فيها معظم تفاعلات التنفس الهوائي التي تطلق الطاقة من الغذاء.' },
+};
+function mat(color, opacity = 1, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: .55, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, ...extra });
+}
+
+makeStation({
+  key: 'cells', title: 'المجهر: ملاحظة الخلايا النباتية والحيوانية', tag: 'النشاطان ١-٣ و١-٤',
+  build(st) {
+    const g = st.group;
+    // المجهر
+    const mic = new THREE.Group(); mic.position.set(-0.52, BENCH_Y, -0.88); g.add(mic);
+    const white = mat(0xe9eef2), dark = mat(0x2a2f36);
+    const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; mic.add(o); return o; };
+    add(new THREE.BoxGeometry(.16, .025, .2), white, 0, .0125, 0);
+    add(new THREE.BoxGeometry(.035, .26, .04), white, 0, .15, -.08);
+    add(new THREE.BoxGeometry(.14, .012, .12), dark, 0, .11, 0);
+    add(new THREE.CylinderGeometry(.02, .02, .15, 20), white, 0, .23, -.02, -0.25);
+    add(new THREE.CylinderGeometry(.013, .013, .06, 20), dark, 0, .315, -.045, -0.25);
+    add(new THREE.CylinderGeometry(.009, .006, .04, 16), dark, 0, .145, 0);
+    add(new THREE.CylinderGeometry(.025, .025, .015, 20), dark, .045, .12, -.08).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(.015, .015, .004, 20), mat(0xfff6c8, 1, { emissive: 0xfff2a0, emissiveIntensity: .8 }), 0, .03, 0);
+    const stagePos = new THREE.Vector3(-0.52, BENCH_Y + .118, -0.88);
+
+    // الشرائح
+    const slides = {};
+    [['plant', 'شريحة قشرة البصل', 0x8bc34a, -0.25], ['animal', 'شريحة خلايا بطانة الخد', 0xe991a5, -0.05]].forEach(([k, label, col, x]) => {
+      const s = new THREE.Group();
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(.08, .004, .028), mat(0xcfe8ff, .6));
+      const spot = new THREE.Mesh(new THREE.BoxGeometry(.022, .005, .018), mat(col));
+      s.add(glass, spot);
+      const home = new THREE.Vector3(x, BENCH_Y + .003, -0.72);
+      s.position.copy(home); s.userData.home = home; g.add(s);
+      const tag = canvasPlane(.19, .06, 900); const { ctx, canvas: c } = tag.userData;
+      rr(ctx, 0, 0, c.width, c.height, 14); ctx.fillStyle = 'rgba(12,28,38,.88)'; ctx.fill();
+      txt(ctx, label, c.width / 2, 2, { size: 22, weight: 700, align: 'center', maxW: c.width - 12, lh: 1.15 }); tag.userData.tex.needsUpdate = true;
+      tag.position.set(x, BENCH_Y + .06, -0.72); tag.rotation.x = -0.5; g.add(tag);
+      clickable(tag, () => loadSlide(k), tag);
+      s.add(proxy(new THREE.BoxGeometry(.1, .03, .05), () => loadSlide(k), s));
+      slides[k] = s;
+    });
+
+    // نماذج الخلايا المكبرة
+    const holder = new THREE.Group(); holder.position.set(0.3, 1.3, -1.0); g.add(holder);
+    st.holder = holder;
+    const cells = { plant: buildPlantCell(), animal: buildAnimalCell() };
+    Object.values(cells).forEach(c => { c.visible = false; holder.add(c); });
+
+    function buildPins(cell, list) {
+      cell.userData.pins = [];
+      for (const [key, anchor, tagPos] of list) {
+        const a = new THREE.Vector3(...anchor), t = new THREE.Vector3(...tagPos);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(.007, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        dot.position.copy(a); cell.add(dot);
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, t]), new THREE.LineBasicMaterial({ color: 0xffffff }));
+        cell.add(line);
+        const tag = canvasPlane(.2, .046, 900); tag.position.copy(t); cell.add(tag);
+        tag.userData.key = key;
+        tag.userData.draw = (label, bg) => { const { ctx, canvas: c } = tag.userData; ctx.clearRect(0, 0, c.width, c.height); rr(ctx, 2, 2, c.width - 4, c.height - 4, 16); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); txt(ctx, label, c.width / 2, 2, { size: 25, weight: 700, align: 'center' }); tag.userData.tex.needsUpdate = true; };
+        clickable(tag, () => selectPart(key, tag), tag);
+        cell.userData.pins.push(tag);
+      }
+    }
+    function buildPlantCell() {
+      const c = new THREE.Group();
+      c.add(new THREE.Mesh(new THREE.BoxGeometry(.56, .34, .3), mat(0x5fa043, .28)));
+      c.add(new THREE.Mesh(new THREE.BoxGeometry(.53, .31, .27), mat(0xe9c46a, .22)));
+      c.add(new THREE.Mesh(new THREE.BoxGeometry(.34, .2, .17), mat(0x74c0fc, .45)));
+      const n = new THREE.Mesh(new THREE.SphereGeometry(.05, 24, 16), mat(0x7048b0)); n.position.set(.19, .07, .04); c.add(n);
+      const nl = new THREE.Mesh(new THREE.SphereGeometry(.018, 12, 10), mat(0x3b2266)); nl.position.set(.2, .075, .085); c.add(nl);
+      const chlG = new THREE.SphereGeometry(1, 14, 10);
+      [[-.22, .1, .08], [-.2, -.1, .06], [.0, -.12, .09], [.12, -.11, -.05], [-.1, .12, -.07], [.21, -.08, .07], [-.23, 0, -.08], [.05, .12, .1]].forEach(p => {
+        const m = new THREE.Mesh(chlG, mat(0x2b9348)); m.scale.set(.034, .016, .02); m.position.set(...p); m.rotation.z = p[0] * 3; c.add(m);
+      });
+      [[.21, -.03, -.08], [-.05, -.12, -.09]].forEach(p => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.009, .025, 4, 8), mat(0xe76f51)); m.position.set(...p); m.rotation.z = 1.3; c.add(m); });
+      buildPins(c, [
+        ['wall', [-.28, .15, .1], [-.43, .22, .12]],
+        ['mem', [-.265, -.13, .1], [-.43, -.15, .12]],
+        ['cyto', [-.24, .05, .12], [-.43, .04, .12]],
+        ['chl', [-.22, .1, .1], [-.43, .13, .12]],
+        ['nuc', [.2, .08, .09], [.43, .2, .12]],
+        ['vac', [.05, 0, .085], [.43, .02, .12]],
+        ['mit', [.21, -.03, -.07], [.43, -.15, .12]],
+      ]);
+      return c;
+    }
+    function buildAnimalCell() {
+      const c = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), mat(0xf2a7b5, .3)); body.scale.set(.25, .17, .14); c.add(body);
+      const n = new THREE.Mesh(new THREE.SphereGeometry(.055, 24, 16), mat(0x7048b0)); n.position.set(.03, .01, 0); c.add(n);
+      const nl = new THREE.Mesh(new THREE.SphereGeometry(.02, 12, 10), mat(0x3b2266)); nl.position.set(.04, .02, .045); c.add(nl);
+      [[-.13, .06, .03], [-.1, -.07, .02], [.15, -.05, .02], [.12, .08, -.02]].forEach(p => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.012, .035, 4, 8), mat(0xe76f51)); m.position.set(...p); m.rotation.z = p[0] * 8; c.add(m); });
+      buildPins(c, [
+        ['mem', [-.2, .1, .05], [-.42, .17, .1]],
+        ['cyto', [-.08, -.02, .1], [-.42, -.02, .1]],
+        ['mit', [-.13, -.07, .04], [-.42, -.16, .1]],
+        ['nuc', [.04, .02, .055], [.42, .1, .1]],
+      ]);
+      return c;
+    }
+
+    let mode = 'explore', active = null, quiz = null;
+    st.reset = () => { mode = 'explore'; active = null; quiz = null; Object.values(slides).forEach(s => s.position.copy(s.userData.home)); Object.values(cells).forEach(c => c.visible = false); bExplore.userData.set({ active: true }); bQuiz.userData.set({ active: false }); };
+
+    function drawPins() {
+      if (!active) return;
+      for (const t of cells[active].userData.pins) {
+        if (mode === 'quiz') t.userData.draw(t.userData.solved ? PARTS[t.userData.key].n : '؟', t.userData.solved ? '#1f9d6b' : '#2b6cb0');
+        else t.userData.draw(PARTS[t.userData.key].n, '#2b6cb0');
+      }
+    }
+    function loadSlide(k) {
+      beep(520);
+      Object.entries(slides).forEach(([kk, s]) => {
+        const from = s.position.clone(), to = kk === k ? stagePos : s.userData.home;
+        tween(.6, t => s.position.lerpVectors(from, to, ease(t)).setY(from.y + (to.y - from.y) * ease(t) + Math.sin(t * Math.PI) * .05));
+      });
+      active = k;
+      Object.entries(cells).forEach(([kk, c]) => { c.visible = kk === k; });
+      const c = cells[k]; c.scale.setScalar(.01);
+      tween(.8, t => c.scale.setScalar(.01 + .99 * ease(t)));
+      if (mode === 'quiz') startQuiz(); else { drawPins(); setInfo(k === 'plant' ? 'خلية نباتية (قشرة البصل) × ٤٠٠' : 'خلية حيوانية (بطانة الخد) × ٤٠٠', (k === 'plant' ? 'لاحظ الشكل المنتظم للخلية النباتية، والجدار الخلوي، والفجوة العصارية الكبيرة. ملاحظة: خلايا قشرة البصل الحقيقية لا تحتوي على بلاستيدات خضراء لأنها لا تتعرض للضوء، أضفناها هنا لتمثّل خلية ورقة نموذجية.' : 'لاحظ الشكل غير المنتظم للخلية الحيوانية، وعدم وجود جدار خلوي أو بلاستيدات خضراء أو فجوة عصارية كبيرة.') + '\nانقر على أي بطاقة لتعرف وظيفة الجزء.', st.tag); }
+    }
+    function selectPart(key, tag) {
+      if (mode === 'quiz' && quiz) {
+        if (tag.userData.solved) return;
+        if (key === quiz.order[quiz.i]) { tag.userData.solved = true; quiz.score += quiz.miss ? 0 : 1; quiz.i++; quiz.miss = false; good(); }
+        else { quiz.miss = true; bad(); tag.userData.draw('✗', '#c0392b'); setTimeout(drawPins, 500); }
+        drawPins(); quizInfo(); return;
+      }
+      beep(700);
+      setInfo(PARTS[key].n, PARTS[key].d + (active === 'plant' && ['wall', 'vac', 'chl'].includes(key) ? '\nهذا الجزء موجود في الخلية النباتية فقط.' : ''), st.tag);
+    }
+    function startQuiz() {
+      if (!active) { setInfo('اختبر نفسك', 'ضع إحدى الشريحتين على منصة المجهر أولًا، ثم ابدأ الاختبار.', st.tag); return; }
+      const keys = cells[active].userData.pins.map(t => { t.userData.solved = false; return t.userData.key; });
+      quiz = { order: keys.sort(() => Math.random() - .5), i: 0, score: 0, miss: false };
+      drawPins(); quizInfo();
+    }
+    function quizInfo() {
+      if (quiz.i >= quiz.order.length) { setInfo('أحسنت!', `أنهيت الاختبار. الإجابات الصحيحة من المحاولة الأولى: ${quiz.score} من ${quiz.order.length}.\nاختر الشريحة الأخرى أو اضغط «اختبر نفسك» مرة أخرى.`, st.tag); good(); return; }
+      setInfo(`اختبر نفسك (${quiz.i + 1} من ${quiz.order.length})`, `أشر إلى: ${PARTS[quiz.order[quiz.i]].n}\nالدرجة: ${quiz.score}`, st.tag);
+    }
+    const bExplore = button('استكشاف', .2, .062, () => { mode = 'explore'; quiz = null; bExplore.userData.set({ active: true }); bQuiz.userData.set({ active: false }); drawPins(); if (active) loadSlide(active); });
+    const bQuiz = button('اختبر نفسك', .2, .062, () => { mode = 'quiz'; bQuiz.userData.set({ active: true }); bExplore.userData.set({ active: false }); startQuiz(); });
+    const bReset = button('إعادة الشرائح', .2, .062, () => { st.reset(); st.enter(); }, { bg: '#5a6772' });
+    layoutRow(st.consoleG, [bExplore, bQuiz, bReset]);
+    st.update = (dt, time) => { holder.rotation.y = Math.sin(time * .4) * .22; };
+  },
+  enter() {
+    this.reset();
+    setInfo(this.title, 'هدف النشاط: ملاحظة الخلايا تحت المجهر والمقارنة بين الخلية النباتية والخلية الحيوانية.\nالخطوة ١: اختر إحدى الشريحتين على الطاولة (قشرة البصل أو بطانة الخد) لتنتقل إلى منصة المجهر.\nالخطوة ٢: ستظهر الخلية مكبّرة أمامك. انقر على البطاقات لتتعرف على الأجزاء، ثم اضغط «اختبر نفسك».', this.tag);
+  },
+});
+
+// ===== المحطة ٢: الكشف عن مكونات الغذاء =====
+const REAGENTS = [
+  { k: 'ben', n: 'محلول بندكت', bottle: '#2f6fe0', neg: '#2f6fe0', pos: '#b8351c', test: 'السكريات المختزلة', pt: 'تغيّر اللون من الأزرق إلى الأخضر ثم الأصفر ثم البرتقالي ثم الأحمر الطوبي بعد التسخين.', nt: 'بقي اللون أزرق بعد التسخين.', heat: true, act: '٣-١' },
+  { k: 'iod', n: 'محلول اليود', bottle: '#a0561a', neg: '#c27a2c', pos: '#1b1033', test: 'النشا', pt: 'تغيّر اللون من البني المصفر إلى الأزرق الداكن المسوّد.', nt: 'بقي اللون بنيًا مصفرًا (برتقاليًا).', act: '٣-٢' },
+  { k: 'eth', n: 'الإيثانول ثم الماء', bottle: '#dbe9f5', neg: '#dfeaf2', pos: '#f7f4ec', test: 'الدهون', pt: 'تكوّن مستحلب أبيض عكر (حليبي) عند إضافة الماء.', nt: 'بقي المحلول شفافًا.', act: '٣-٣' },
+  { k: 'biu', n: 'محلول بيوريت', bottle: '#4f7fe0', neg: '#5b8fe8', pos: '#7a2fa3', test: 'البروتينات', pt: 'تغيّر اللون من الأزرق إلى البنفسجي.', nt: 'بقي اللون أزرق.', act: '٣-٤' },
+];
+const UNKNOWN = [
+  ['عصير التفاح', { ben: 1 }], ['العسل', { ben: 1 }], ['البطاطس المهروسة', { iod: 1 }], ['الخبز المطحون', { iod: 1, biu: 1 }],
+  ['الجبن', { eth: 1, biu: 1 }], ['زبدة الفول السوداني', { eth: 1, biu: 1 }], ['العدس المطحون', { iod: 1, biu: 1 }], ['صفار البيض', { eth: 1, biu: 1 }],
+];
+makeStation({
+  key: 'food', title: 'الكشف عن مكونات الغذاء', tag: 'الأنشطة ٣-١ إلى ٣-٤',
+  build(st) {
+    const g = st.group;
+    const samples = [
+      { n: 'محلول الجلوكوز', base: '#eaf4ff', op: .35, r: { ben: 1 } },
+      { n: 'معلّق النشا', base: '#f2f2ea', op: .75, r: { iod: 1 } },
+      { n: 'زيت الزيتون', base: '#d6bd2e', op: .85, r: { eth: 1 } },
+      { n: 'بياض البيض', base: '#f3efd8', op: .55, r: { biu: 1 } },
+      { n: 'الحليب', base: '#fbfaf5', op: .95, r: { ben: 1, eth: 1, biu: 1 } },
+      { n: 'عينة مجهولة', base: '#e9dfc9', op: .8, r: {}, unknown: true },
+    ];
+    let sel = null, busy = false;
+    const results = samples.map(() => ({}));
+    let guess = {};
+    // الحامل
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(.66, .03, .06), mat(0x6d4c41)); rack.position.set(-0.32, BENCH_Y + .07, -0.84); g.add(rack);
+    const glassM = mat(0xdff1ff, .25, { roughness: .1 });
+    samples.forEach((s, i) => {
+      const x = -0.6 + i * .11;
+      const tube = new THREE.Group(); tube.position.set(x, BENCH_Y + .015, -0.84); g.add(tube);
+      tube.add(new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .16, 20, 1, true), glassM));
+      const bottom = new THREE.Mesh(new THREE.SphereGeometry(.016, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), glassM); bottom.position.y = -.08; tube.add(bottom);
+      const liqM = new THREE.MeshStandardMaterial({ color: s.base, transparent: true, opacity: s.op, roughness: .3, depthWrite: false });
+      const liq = new THREE.Mesh(new THREE.CylinderGeometry(.0135, .0135, 1, 20), liqM); tube.add(liq);
+      tube.position.y += .08;
+      s.liq = liq; s.liqM = liqM; s.tube = tube;
+      s.setLevel = h => { liq.scale.y = h; liq.position.y = -.08 + h / 2; };
+      s.setLevel(.05);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.024, .004, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf6ad1b })); ring.rotation.x = Math.PI / 2; ring.position.y = .09; ring.visible = false; tube.add(ring); s.ring = ring;
+      const tag = canvasPlane(.105, .05, 1000); const { ctx, canvas: c } = tag.userData;
+      rr(ctx, 0, 0, c.width, c.height, 12); ctx.fillStyle = s.unknown ? 'rgba(160,80,20,.92)' : 'rgba(12,28,38,.88)'; ctx.fill();
+      txt(ctx, s.n, c.width / 2, 2, { size: 19, weight: 700, align: 'center', maxW: c.width - 10, lh: 1.25 }); tag.userData.tex.needsUpdate = true;
+      tag.position.set(x, BENCH_Y + .27, -0.84); g.add(tag);
+      const choose = () => { if (busy) return; sel = s; samples.forEach(o => o.ring.visible = o === s); beep(560); setInfo(`اخترت: ${s.n}`, 'الآن اختر الكاشف الذي تريد إضافته من القوارير على يمين الطاولة.\nتذكّر: كل اختبار يُجرى على عينة جديدة من الطعام.', st.tag); };
+      tube.add(proxy(new THREE.CylinderGeometry(.03, .03, .2, 8), choose, tube));
+      clickable(tag, choose, tag);
+    });
+    // القوارير
+    REAGENTS.forEach((r, i) => {
+      const x = 0.16 + i * .14;
+      const b = new THREE.Group(); b.position.set(x, BENCH_Y, -0.86); g.add(b);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, .1, 24), mat(r.bottle, .85, { roughness: .2 })); body.position.y = .05; b.add(body);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(.012, .02, .025, 16), mat(r.bottle, .85)); neck.position.y = .112; b.add(neck);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .05, 12), mat(0x222222)); cap.position.y = .145; b.add(cap);
+      const lab = canvasPlane(.12, .045, 1000); const { ctx, canvas: c } = lab.userData;
+      rr(ctx, 0, 0, c.width, c.height, 10); ctx.fillStyle = '#fff'; ctx.fill();
+      txt(ctx, r.n, c.width / 2, 3, { size: 18, weight: 700, color: '#12232c', align: 'center', maxW: c.width - 8, lh: 1.2 }); lab.userData.tex.needsUpdate = true;
+      lab.position.set(0, .05, .034); b.add(lab);
+      b.add(proxy(new THREE.CylinderGeometry(.045, .045, .18, 8), () => addReagent(r, b), b));
+    });
+    function addReagent(r, bottle) {
+      if (busy) return;
+      if (!sel) { bad(); setInfo('اختر العينة أولًا', 'انقر على أنبوب الاختبار الذي تريد فحصه، ثم على الكاشف.', st.tag); return; }
+      busy = true; const s = sel; beep(500);
+      const pos = s.r[r.k] ? 1 : 0;
+      s.liqM.color.set(s.base); s.liqM.opacity = s.op; s.setLevel(.05);
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(.007, 10, 8), new THREE.MeshStandardMaterial({ color: r.bottle }));
+      const start = new THREE.Vector3(); bottle.getWorldPosition(start); start.y += .17; world.worldToLocal(start);
+      const end = s.tube.position.clone(); end.y += .1;
+      g.add(drop);
+      tween(.7, t => drop.position.lerpVectors(start, end, ease(t)).setY(start.y + (end.y - start.y) * t + Math.sin(t * Math.PI) * .08), () => {
+        g.remove(drop);
+        const c0 = new THREE.Color(r.neg), c1 = new THREE.Color(pos ? r.pos : r.neg);
+        s.liqM.color.copy(c0); s.liqM.opacity = .8;
+        tween(.5, t => s.setLevel(.05 + .045 * t));
+        const finish = () => {
+          const fromC = s.liqM.color.clone();
+          tween(1.4, t => { s.liqM.color.copy(fromC).lerp(c1, ease(t)); if (r.k === 'eth') s.liqM.opacity = pos ? .8 + .18 * t : .45; }, () => {
+            results[samples.indexOf(s)][r.k] = pos ? 'pos' : 'neg'; busy = false; drawTable();
+            (pos ? good : () => beep(400))();
+            setInfo(`${r.n} مع ${s.n}`, `${pos ? r.pt : r.nt}\nالاستنتاج: العينة ${pos ? 'تحتوي على' : 'لا تحتوي على'} ${r.test}.` + (r.k === 'eth' ? '\nانتبه: الإيثانول قابل للاشتعال، فلا تستخدم اللهب أثناء هذا الاختبار.' : '') + (r.k === 'iod' ? '\nلاحظ أن اختبار اليود لا يحتاج إلى تسخين.' : ''), `النشاط ${r.act}`);
+          });
+        };
+        if (r.heat) {
+          setInfo('جارٍ التسخين في حمام مائي…', 'يحتاج اختبار بندكت إلى التسخين في حمام مائي ساخن (حوالي ٨٠°س) لعدة دقائق. ارتدِ النظارات الواقية وأبعد فوهة الأنبوب عنك وعن زملائك.', `النشاط ${r.act}`);
+          if (pos) {
+            const seq = ['#2f9e6f', '#e2c044', '#e07a2c', r.pos].map(c => new THREE.Color(c)); let k = 0;
+            const step = () => { if (k >= seq.length) { results[samples.indexOf(s)][r.k] = 'pos'; busy = false; drawTable(); good(); setInfo(`${r.n} مع ${s.n}`, `${r.pt}\nالاستنتاج: العينة تحتوي على ${r.test}.`, `النشاط ${r.act}`); return; } const from = s.liqM.color.clone(), to = seq[k++]; tween(.8, t => s.liqM.color.copy(from).lerp(to, t), step); };
+            setTimeout(step, 600);
+          } else setTimeout(finish, 1500);
+        } else finish();
+      });
+    }
+    function drawTable() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'جدول النتائج', W - 26, 14, { size: 34, weight: 700 });
+      const colW = 92, nameW = W - 40 - colW * 4, rowH = 52, y0 = 74;
+      REAGENTS.forEach((r, j) => txt(ctx, r.test, W - 20 - nameW - colW * j - colW / 2, y0, { size: 17, weight: 700, align: 'center', maxW: colW - 6, lh: 1.15 }));
+      samples.forEach((s, i) => {
+        const y = y0 + 48 + i * rowH;
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(20, y, W - 40, rowH);
+        txt(ctx, s.n, W - 28, y + 10, { size: 21, weight: 700, color: s.unknown ? '#ffc78a' : '#fff' });
+        REAGENTS.forEach((r, j) => {
+          const v = results[i][r.k]; if (!v) return;
+          const cx = W - 20 - nameW - colW * j - colW / 2;
+          ctx.fillStyle = v === 'pos' ? r.pos : r.neg; rr(ctx, cx - 30, y + 9, 26, 34, 6); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+          txt(ctx, v === 'pos' ? '+' : '−', cx + 16, y + 6, { size: 30, weight: 700, align: 'center', color: v === 'pos' ? '#7ee2b8' : '#ff9a8a' });
+        });
+      });
+      txt(ctx, 'ماذا تحتوي العينة المجهولة؟ اختر ثم اضغط «تحقّق».', W - 26, H - 140, { size: 20, color: '#c9d6de' });
+      sideP.userData.tex.needsUpdate = true;
+    }
+    function newUnknown() {
+      const u = UNKNOWN[Math.floor(Math.random() * UNKNOWN.length)];
+      const s = samples[5]; s.r = u[1]; s.secret = u[0]; s.liqM.color.set(s.base); s.liqM.opacity = s.op; s.setLevel(.05);
+      results[5] = {}; guess = {}; guessBtns.forEach(b => b.userData.set({ active: false }));
+    }
+    const guessBtns = REAGENTS.map(r => { const b = button(r.test, .15, .05, () => { guess[r.k] = !guess[r.k]; b.userData.set({ active: guess[r.k] }); beep(600); }, { bg: '#3b4b57' }); b.userData.k = r.k; return b; });
+    const check = button('تحقّق', .15, .05, () => {
+      const s = samples[5];
+      if (Object.keys(results[5]).length < 4) { bad(); setInfo('أكمل الاختبارات أولًا', 'أجرِ الاختبارات الأربعة على العينة المجهولة قبل أن تحدد محتوياتها.', st.tag); return; }
+      const ok = REAGENTS.every(r => !!guess[r.k] === !!s.r[r.k]);
+      (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة!' : 'راجع نتائجك', ok ? `العينة المجهولة هي: ${s.secret}. اضغط «عينة مجهولة جديدة» لتجربة أخرى.` : 'قارن ألوان العينة المجهولة في الجدول بالنتائج الموجبة والسالبة للعينات المعروفة، ثم حاول مرة أخرى.', st.tag);
+    }, { bg: '#1f9d6b' });
+    st.showSide = () => {
+      side.visible = true; sideBtns.clear();
+      const all = [...guessBtns, check];
+      all.forEach((b, i) => { b.position.set(.28 - i * .14, -.27, 0); b.scale.setScalar(.88); sideBtns.add(b); });
+      drawTable();
+    };
+    const bNew = button('عينة مجهولة جديدة', .22, .062, () => { newUnknown(); drawTable(); beep(520); setInfo('عينة مجهولة جديدة', 'أجرِ الاختبارات الأربعة على العينة المجهولة، ثم حدّد محتوياتها في اللوحة على يمينك.', st.tag); }, { bg: '#a0501a' });
+    const bReset = button('إعادة الضبط', .2, .062, () => { samples.forEach((s, i) => { results[i] = {}; s.liqM.color.set(s.base); s.liqM.opacity = s.op; s.setLevel(.05); s.ring.visible = false; }); sel = null; newUnknown(); drawTable(); st.enter(); }, { bg: '#5a6772' });
+    layoutRow(st.consoleG, [bNew, bReset], .22);
+    newUnknown();
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: استخدام الكواشف الكيميائية للكشف عن السكريات المختزلة والنشا والدهون والبروتينات في الطعام.\nالخطوة ١: اختر أنبوب اختبار من الحامل.\nالخطوة ٢: اختر الكاشف المناسب من القوارير. ستظهر النتيجة في الجدول على يمينك.\nالتحدي: اكتشف محتويات العينة المجهولة.', this.tag);
+  },
+});
+
+// ===== المحطة ٣: الأسموزية وشرائح البطاطس =====
+makeStation({
+  key: 'osmo', title: 'الأسموزية وشرائح البطاطس', tag: 'النشاط ٢-٦',
+  build(st) {
+    const g = st.group;
+    const CONC = [0, .2, .4, .6, .8, 1.0];
+    const L0 = 50, VIS = .0016; // ١ مم = ١٫٦ مم في النموذج
+    const beakers = CONC.map((C, i) => {
+      const x = -0.52 + i * .155;
+      const b = new THREE.Group(); b.position.set(x, BENCH_Y, -0.86); g.add(b);
+      b.add(new THREE.Mesh(new THREE.CylinderGeometry(.048, .045, .13, 28, 1, true), mat(0xdff1ff, .22, { roughness: .05, side: THREE.DoubleSide })));
+      b.children[0].position.y = .065;
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(.044, .042, .1, 28), mat(new THREE.Color(0xbfe3ff).lerp(new THREE.Color(0xf3e3a0), C), .45)); water.position.y = .05; b.add(water);
+      const stripM = mat(0xf1e3a6);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(.014, 1, .014), stripM); b.add(strip);
+      const setLen = mm => { const h = mm * VIS; strip.scale.y = h; strip.position.y = .004 + h / 2; };
+      setLen(L0);
+      const lab = canvasPlane(.145, .09, 900); lab.position.set(x, BENCH_Y + .025, -0.755); lab.rotation.x = -0.9; g.add(lab);
+      const o = { C, b, strip, stripM, setLen, lab, len: L0, final: L0 };
+      o.draw = () => { const { ctx, canvas: c } = lab.userData; ctx.clearRect(0, 0, c.width, c.height); rr(ctx, 0, 0, c.width, c.height, 14); ctx.fillStyle = 'rgba(12,28,38,.9)'; ctx.fill(); txt(ctx, `${C.toFixed(1)} مول/دسم³`, c.width / 2, 2, { size: 20, weight: 700, align: 'center' }); const p = (o.len - L0) / L0 * 100; txt(ctx, `${o.len.toFixed(1)} مم`, c.width / 2, 28, { size: 20, align: 'center', color: '#c9d6de' }); if (done) { ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.font = `700 20px ${FONT}`; ctx.fillStyle = p >= 0 ? '#7ee2b8' : '#ffb29e'; ctx.fillText(`${p >= 0 ? '+' : ''}${p.toFixed(1)}%`, c.width / 2, 56); } lab.userData.tex.needsUpdate = true; };
+      b.add(proxy(new THREE.CylinderGeometry(.06, .06, .16, 8), () => explain(o), b));
+      return o;
+    });
+    let done = false, running = false, answered = false;
+    function explain(o) {
+      beep(640);
+      if (!done) { setInfo(`محلول سكروز ${o.C.toFixed(1)} مول/دسم³`, 'ابدأ التجربة أولًا ثم انقر على الكأس لتفسير ما حدث للشريحة.', st.tag); return; }
+      const p = (o.final - L0) / L0 * 100;
+      const body = p > 0.6 ? 'المحلول الخارجي مخفف (جهد مائي أعلى من جهد العصارة داخل الخلايا)، فانتقلت جزيئات الماء إلى داخل الخلايا بالأسموزية عبر الغشاء المنفذ جزئيًا. انتفخت الخلايا وأصبحت الشريحة أطول وأكثر صلابة (منتفخة).'
+        : p < -0.6 ? 'المحلول الخارجي مركّز (جهد مائي أقل من جهد العصارة داخل الخلايا)، فخرج الماء من الخلايا بالأسموزية. أصبحت الخلايا رخوة وقد تنكمش أغشيتها بعيدًا عن الجدار (بلزمة)، فقصرت الشريحة وأصبحت لينة.'
+          : 'تركيز المحلول قريب من تركيز العصارة داخل الخلايا، فلا يوجد انتقال صافٍ للماء تقريبًا، وبقي طول الشريحة كما هو.';
+      setInfo(`${o.C.toFixed(1)} مول/دسم³: ${p >= 0 ? '+' : ''}${p.toFixed(1)}%`, body, st.tag);
+    }
+    const pct = C => 12 * Math.tanh(2.2 * (0.32 - C)) + (Math.random() - .5) * .8;
+    function run() {
+      if (running) return; running = true; done = false; answered = false; beep(520);
+      beakers.forEach(o => { o.final = L0 * (1 + pct(o.C) / 100); o.len = L0; o.setLen(L0); o.stripM.color.set(0xf1e3a6); o.draw(); });
+      drawGraph(0);
+      tween(7, t => {
+        const k = ease(t);
+        beakers.forEach(o => { o.len = L0 + (o.final - L0) * k; o.setLen(o.len); if (o.final < L0) o.stripM.color.set(0xf1e3a6).lerp(new THREE.Color(0xc9b577), k * .7); o.draw(); });
+        if (Math.floor(t * 70) % 7 === 0) setInfo('التجربة جارية…', `مرّ من الزمن: ${Math.round(t * 30)} دقيقة من ٣٠ دقيقة (الزمن مُسرّع).\nراقب أطوال الشرائح في الكؤوس.`, st.tag);
+      }, () => { running = false; done = true; beakers.forEach(o => o.draw()); drawGraph(1); good(); setInfo('انتهت التجربة', 'لاحظ النسبة المئوية للتغير في طول كل شريحة، ومُثّلت النتائج في الرسم البياني على يمينك.\nانقر على أي كأس لتفسير ما حدث، ثم أجب عن السؤال أسفل الرسم البياني.', st.tag); });
+    }
+    function drawGraph(showPts) {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'التغير في الطول (%) مقابل تركيز السكروز', W - 24, 12, { size: 25, weight: 700 });
+      const L = 80, R = W - 30, T = 70, B = H - 215, yMin = -15, yMax = 10;
+      const X = c => L + (R - L) * c, Y = v => T + (B - T) * (yMax - v) / (yMax - yMin);
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+      for (let v = yMin; v <= yMax; v += 5) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke(); txt(ctx, `${v}`, L - 12, Y(v) - 12, { size: 18, color: '#9fb2bf' }); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(R, Y(0)); ctx.stroke();
+      CONC.forEach(c => txt(ctx, c.toFixed(1), X(c), B + 8, { size: 18, color: '#9fb2bf', align: 'center' }));
+      txt(ctx, 'التركيز (مول/دسم³)', (L + R) / 2, B + 34, { size: 19, color: '#c9d6de', align: 'center' });
+      if (showPts) {
+        ctx.strokeStyle = '#f6ad1b'; ctx.lineWidth = 3; ctx.beginPath();
+        beakers.forEach((o, i) => { const p = (o.final - L0) / L0 * 100; i ? ctx.lineTo(X(o.C), Y(p)) : ctx.moveTo(X(o.C), Y(p)); }); ctx.stroke();
+        beakers.forEach(o => { const p = (o.final - L0) / L0 * 100; ctx.fillStyle = '#f6ad1b'; ctx.beginPath(); ctx.arc(X(o.C), Y(p), 7, 0, 7); ctx.fill(); });
+        txt(ctx, 'عند أي تركيز تقريبًا لا يتغير طول الشريحة؟', W - 24, H - 128, { size: 20, color: '#c9d6de' });
+      }
+      sideP.userData.tex.needsUpdate = true;
+      sideBtns.visible = !!showPts;
+    }
+    const opts = [['0.1', false], ['0.3', true], ['0.6', false]].map(([v, ok]) => button(`${v} مول/دسم³`, .17, .05, () => {
+      if (answered) return; answered = ok; (ok ? good : bad)();
+      setInfo(ok ? 'إجابة صحيحة' : 'حاول مرة أخرى', ok ? 'يقطع الخط البياني محور «صفر تغيّر» عند تركيز يقارب ٠٫٣ مول/دسم³. هذا يساوي تقريبًا تركيز العصارة داخل خلايا البطاطس، فلا يحدث عنده انتقال صافٍ للماء.' : 'ابحث في الرسم البياني عن النقطة التي يقطع فيها الخط الأصفر خط الصفر الأبيض.', st.tag);
+    }, { bg: '#3b4b57' }));
+    st.showSide = () => {
+      side.visible = true; sideBtns.clear();
+      opts.forEach((b, i) => { b.position.set(.2 - i * .2, -.3, 0); sideBtns.add(b); });
+      drawGraph(done);
+    };
+    const bRun = button('ابدأ التجربة', .2, .062, run, { bg: '#1f9d6b' });
+    const bReset = button('إعادة', .2, .062, () => { if (running) return; done = false; beakers.forEach(o => { o.len = L0; o.final = L0; o.setLen(L0); o.stripM.color.set(0xf1e3a6); o.draw(); }); drawGraph(0); st.enter(); }, { bg: '#5a6772' });
+    layoutRow(st.consoleG, [bRun, bReset]);
+    beakers.forEach(o => o.draw());
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: استقصاء أثر تركيز محلول السكروز في طول شرائح البطاطس.\nوُضعت شرائح متساوية طول كل منها ٥٠ مم في ستة محاليل سكروز مختلفة التركيز.\nاضغط «ابدأ التجربة» على حافة الطاولة وراقب ما يحدث خلال ٣٠ دقيقة (الزمن مُسرّع).', this.tag);
+  },
+});
+
+// ===== المحطة ٤: زمن رد الفعل =====
+makeStation({
+  key: 'react', title: 'قياس زمن رد الفعل باستخدام مسطرة', tag: 'النشاط ٦-١',
+  build(st) {
+    const g = st.group;
+    const RX = 0.42, RZ = -0.38, Y0 = 1.02, LEN = .30;
+    const ruler = new THREE.Group(); g.add(ruler);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.036, LEN, .004), mat(0xfaf3d2)); body.position.y = LEN / 2; ruler.add(body);
+    const face = canvasPlane(.036, LEN, 2400); face.position.set(0, LEN / 2, .0025); ruler.add(face);
+    { const { ctx, canvas: c } = face.userData; ctx.fillStyle = '#faf3d2'; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = '#222';
+      for (let mm = 0; mm <= 300; mm++) { const y = c.height - mm / 300 * c.height; const w = mm % 10 === 0 ? c.width * .42 : mm % 5 === 0 ? c.width * .28 : c.width * .16; ctx.fillRect(c.width - w, y - 1, w, 2); if (mm % 10 === 0 && mm > 0 && mm < 300) { ctx.font = `700 24px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.fillText(String(mm / 10), 6, y); } }
+      face.userData.tex.needsUpdate = true; }
+    const skin = mat(0xd9a07a, .85);
+    const f1 = new THREE.Mesh(new THREE.CapsuleGeometry(.009, .05, 4, 10), skin), f2 = f1.clone();
+    [f1, f2].forEach(f => { f.rotation.z = Math.PI / 2; g.add(f); });
+    const setFingers = gap => { f1.position.set(RX, Y0 - .005, RZ + gap); f2.position.set(RX, Y0 - .005, RZ - gap); };
+    let state = 'idle', t0 = 0, timer = 0, dropAt = 0;
+    const trials = [];
+    const place = d => ruler.position.set(RX, Y0 - d, RZ);
+    function reset() { state = 'idle'; place(0); setFingers(.03); clearTimeout(timer); }
+    function startTrial() {
+      if (state === 'ready' || state === 'falling') return;
+      place(0); setFingers(.03); state = 'ready'; beep(500);
+      setInfo('استعد…', 'ركّز نظرك على المسطرة. عندما تبدأ بالسقوط اضغط الزناد (أو اقرص بأصابعك) بأسرع ما يمكن لالتقاطها.\nلا تضغط قبل أن تبدأ المسطرة بالسقوط!', st.tag);
+      const wait = 1200 + Math.random() * 2800;
+      dropAt = performance.now() + wait;
+      timer = setTimeout(() => { if (state !== 'ready') return; state = 'falling'; t0 = performance.now(); }, wait);
+    }
+    function record(d) {
+      const t = Math.sqrt(2 * d / 9.8);
+      trials.push({ d: d * 100, t: t * 1000 }); if (trials.length > 8) trials.shift();
+      drawTrials();
+    }
+    function drawTrials() {
+      const { ctx, W, H } = sideClear();
+      txt(ctx, 'نتائج المحاولات', W - 26, 14, { size: 34, weight: 700 });
+      txt(ctx, 'المحاولة', W - 30, 70, { size: 21, weight: 700, color: '#9fb2bf' }); txt(ctx, 'المسافة (سم)', W - 230, 70, { size: 21, weight: 700, color: '#9fb2bf' }); txt(ctx, 'الزمن (مللي ثانية)', W - 440, 70, { size: 21, weight: 700, color: '#9fb2bf' });
+      trials.forEach((r, i) => { const y = 108 + i * 40; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fillRect(20, y - 4, W - 40, 38); txt(ctx, String(i + 1), W - 70, y, { size: 22 }); txt(ctx, r.d.toFixed(1), W - 270, y, { size: 22 }); txt(ctx, Math.round(r.t), W - 500, y, { size: 22 }); });
+      if (trials.length) {
+        const md = trials.reduce((a, r) => a + r.d, 0) / trials.length, mt = trials.reduce((a, r) => a + r.t, 0) / trials.length;
+        txt(ctx, `المتوسط: ${md.toFixed(1)} سم ← ${Math.round(mt)} مللي ثانية`, W - 26, H - 112, { size: 25, weight: 700, color: '#f6ad1b' });
+      }
+      txt(ctx, 'الزمن = الجذر التربيعي لـ (٢ × المسافة ÷ ٩٫٨)، والمسافة بالمتر.', W - 26, H - 62, { size: 19, color: '#c9d6de', maxW: W - 50 });
+      sideP.userData.tex.needsUpdate = true;
+    }
+    st.onAnySelect = () => {
+      if (state === 'ready') { clearTimeout(timer); state = 'idle'; bad(); setInfo('مبكر جدًا!', 'ضغطت قبل أن تبدأ المسطرة بالسقوط. في التجربة الحقيقية يجب أن يُفلت زميلك المسطرة دون إنذار. اضغط «محاولة جديدة».', st.tag); return true; }
+      if (state === 'falling') {
+        const t = (performance.now() - t0) / 1000, d = Math.min(.5 * 9.8 * t * t, LEN);
+        state = 'caught'; place(d); setFingers(.006);
+        if (d >= LEN) { bad(); setInfo('سقطت المسطرة!', 'لم تلتقط المسطرة قبل أن تسقط كاملة. حاول مرة أخرى.', st.tag); return true; }
+        good(); record(d);
+        setInfo(`التقطتها عند ${(d * 100).toFixed(1)} سم`, `زمن رد فعلك ≈ ${Math.round(Math.sqrt(2 * d / 9.8) * 1000)} مللي ثانية.\nكرّر التجربة عدة مرات واحسب المتوسط لتحصل على نتيجة أكثر موثوقية. هل يتحسن زمن رد فعلك مع التكرار؟`, st.tag);
+        return true;
+      }
+      return false;
+    };
+    st.update = () => {
+      if (state === 'falling') {
+        const t = (performance.now() - t0) / 1000, d = .5 * 9.8 * t * t;
+        if (d >= LEN + .05) { state = 'missed'; place(LEN + .05); bad(); setInfo('سقطت المسطرة!', 'لم تلتقط المسطرة. اضغط «محاولة جديدة».', st.tag); }
+        else place(d);
+      }
+    };
+    st.exit = reset;
+    st.showSide = () => { side.visible = true; sideBtns.clear(); drawTrials(); };
+    const bGo = button('محاولة جديدة', .2, .062, () => startTrial(), { bg: '#1f9d6b' });
+    const bClr = button('مسح النتائج', .2, .062, () => { trials.length = 0; drawTrials(); reset(); beep(400); }, { bg: '#5a6772' });
+    layoutRow(st.consoleG, [bGo, bClr]);
+    reset();
+  },
+  enter() {
+    this.showSide();
+    setInfo(this.title, 'هدف النشاط: قياس الزمن الذي يستغرقه رد الفعل.\nالمسطرة معلّقة بين إصبعيك على يمين الطاولة. اضغط «محاولة جديدة»، وعندما تبدأ المسطرة بالسقوط فجأة اضغط الزناد أو اقرص بأصابعك لالتقاطها.\nكلما قلّت المسافة التي سقطتها المسطرة كان زمن رد فعلك أقصر.', this.tag);
+  },
+});
+
+// أزرار القائمة
+const navButtons = [];
+[['المجهر والخلايا', 0], ['الكشف عن الغذاء', 1], ['الأسموزية', 2], ['زمن رد الفعل', 3], ['الشاشة الرئيسية', -1]].forEach(([label, i], k) => {
+  const st = stations[i] || null;
+  const b = button(label, .36, .075, () => { beep(620); enterStation(st); }, { bg: i < 0 ? '#5a6772' : '#2b6cb0' });
+  b.userData.st = st; b.position.set(0, .245 - k * .09, 0); nav.add(b); navButtons.push(b);
+});
+const hUp = button('رفع الطاولة', .17, .06, () => { world.position.y = Math.min(world.position.y + .05, .4); beep(700); }, { bg: '#3b4b57' });
+const hDn = button('خفض الطاولة', .17, .06, () => { world.position.y = Math.max(world.position.y - .05, -.4); beep(500); }, { bg: '#3b4b57' });
+hUp.position.set(.095, -.31, 0); hDn.position.set(-.095, -.31, 0); nav.add(hUp, hDn);
+
+// ---------- أذرع التحكم واليدان ----------
+const cmf = new XRControllerModelFactory(), hmf = new XRHandModelFactory();
+const pointers = [];
+const tmpM = new THREE.Matrix4();
+function handleSelect(origin, dir) {
+  if (current?.onAnySelect?.()) return;
+  const h = pick(origin, dir);
+  if (h) h.object.userData.onSelect?.();
+}
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x9be7ff }));
+  line.scale.z = 2; c.add(line);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf6ad1b })); dot.visible = false; scene.add(dot);
+  c.userData.line = line; c.userData.dot = dot;
+  c.addEventListener('connected', e => { c.userData.connected = true; line.visible = true; });
+  c.addEventListener('disconnected', () => { c.userData.connected = false; dot.visible = false; });
+  c.addEventListener('select', () => { const { o, d } = rayOf(c); handleSelect(o, d); });
+  scene.add(c); pointers.push(c);
+  const grip = renderer.xr.getControllerGrip(i); grip.add(cmf.createControllerModel(grip)); scene.add(grip);
+  const hand = renderer.xr.getHand(i); hand.add(hmf.createHandModel(hand, 'mesh')); scene.add(hand);
+}
+function rayOf(c) {
+  tmpM.identity().extractRotation(c.matrixWorld);
+  const o = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+  const d = new THREE.Vector3(0, 0, -1).applyMatrix4(tmpM).normalize();
+  return { o, d };
+}
+
+// الفأرة واللمس على الحاسوب
+const mouse = new THREE.Vector2(); let down = null, mouseIn = false;
+canvas.addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); mouseIn = true; });
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  raycaster.setFromCamera(mouse, camera);
+  handleSelect(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
+});
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); current?.onAnySelect?.(); } });
+
+// تأثير التحويم
+let hovered = new Set();
+function updateHover() {
+  const now = new Set();
+  if (renderer.xr.isPresenting) {
+    for (const c of pointers) {
+      if (!c.userData.connected) continue;
+      const { o, d } = rayOf(c); const h = pick(o, d);
+      c.userData.line.scale.z = h ? h.distance : 2;
+      c.userData.dot.visible = !!h; if (h) { c.userData.dot.position.copy(h.point); now.add(h.object.userData.hoverTarget); }
+    }
+  } else if (mouseIn) {
+    raycaster.setFromCamera(mouse, camera); const h = pick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
+    if (h) now.add(h.object.userData.hoverTarget);
+    canvas.style.cursor = h ? 'pointer' : 'grab';
+  }
+  for (const o of hovered) if (!now.has(o)) o.scale.divideScalar(1.07);
+  for (const o of now) if (!hovered.has(o)) o.scale.multiplyScalar(1.07);
+  hovered = now;
+}
+
+// ---------- الدخول إلى الواقع الافتراضي / المختلط ----------
+const bvr = document.getElementById('bvr'), bar = document.getElementById('bar'), msgt = document.getElementById('msgt');
+async function startXR(mode) {
+  try {
+    const session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'hand-tracking'] });
+    const ar = mode === 'immersive-ar';
+    scene.background = ar ? null : BG; room.visible = !ar;
+    renderer.setClearAlpha(ar ? 0 : 1);
+    session.addEventListener('end', () => { scene.background = BG; room.visible = true; renderer.setClearAlpha(1); });
+    await renderer.xr.setSession(session);
+  } catch (e) { msgt.textContent = 'تعذّر بدء الجلسة: ' + (e && e.message ? e.message : e); }
+}
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => { bvr.disabled = !ok; if (!ok) bvr.textContent = 'الواقع الافتراضي غير متاح هنا'; }).catch(() => {});
+  navigator.xr.isSessionSupported('immersive-ar').then(ok => { bar.disabled = !ok; if (!ok) bar.style.display = 'none'; }).catch(() => { bar.style.display = 'none'; });
+} else { bvr.textContent = 'افتح الصفحة في متصفح نظارة ميتا'; bar.style.display = 'none'; }
+bvr.onclick = () => startXR('immersive-vr');
+bar.onclick = () => startXR('immersive-ar');
+
+// ---------- الحلقة ----------
+enterStation(null);
+document.getElementById('load').remove();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05), time = clock.elapsedTime;
+  for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t = Math.min(tw.t + dt / tw.dur, 1); tw.fn(tw.t); if (tw.t >= 1) { tweens.splice(i, 1); tw.done?.(); } }
+  for (const st of stations) if (st.group.visible) st.update?.(dt, time);
+  if (!renderer.xr.isPresenting) orbit.update();
+  updateHover();
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>
