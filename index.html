@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="icons/icon-192.png">
 <title>المختبرات الافتراضية للصف التاسع</title>
 <style>
   *{box-sizing:border-box}
@@ -26,6 +29,7 @@
     <a class="card" href="chemistry/" style="--c:#60a5fa"><div class="icon">⚗️</div><h2>الكيمياء</h2><span>مختبر الكيمياء الافتراضي</span></a>
     <a class="card" href="physics/" style="--c:#f59e0b"><div class="icon">⚛️</div><h2>الفيزياء</h2><span>مختبر الفيزياء الافتراضي</span></a>
   </div>
-  <footer>تعمل المختبرات في متصفح نظارة Meta Quest وفي أي متصفح حديث على الحاسوب</footer>
+  <footer>تعمل المختبرات على نظارة Meta Quest وفي أي متصفح حديث على الحاسوب، وتعمل دون إنترنت بعد أول تشغيل</footer>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

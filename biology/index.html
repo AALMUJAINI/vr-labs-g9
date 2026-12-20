@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مختبر الأحياء الافتراضي للصف التاسع</title>
 <meta name="claude:search" content="مختبر أحياء ثلاثي الأبعاد بالواقع الافتراضي لطلاب الصف التاسع يعمل على نظارات ميتا كويست وفي المتصفح. يضم أربع محطات تفاعلية: المجهر وتراكيب الخلية، والكشف عن مكونات الغذاء، والأسموزية في شرائح البطاطس، وقياس زمن رد الفعل بالمسطرة. يشبه مختبرًا مدرسيًا افتراضيًا بطاولة وأجهزة ولوحات عربية.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="../vendor/fonts/cairo.css">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -37,7 +39,7 @@ html,body{margin:0;height:100%;background:#0f1c24;color:#f2f5f7;font:16px/1.55 C
 <div id="msg"><span id="msgt">وجّه الشعاع نحو أي زر واضغط الزناد، أو اقرص بالإبهام والسبابة عند تتبع اليدين.</span></div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -714,6 +716,7 @@ hUp.position.set(.095, -.31, 0); hDn.position.set(-.095, -.31, 0); nav.add(hUp, 
 
 // ---------- أذرع التحكم واليدان ----------
 const cmf = new XRControllerModelFactory(), hmf = new XRHandModelFactory();
+cmf.path = new URL('../vendor/profiles', location.href).href; hmf.setPath(new URL('../vendor/profiles/generic-hand/', location.href).href);
 const pointers = [];
 const tmpM = new THREE.Matrix4();
 function handleSelect(origin, dir) {
@@ -808,5 +811,6 @@ renderer.setAnimationLoop(() => {
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js',{scope:'../'});</script>
 </body>
 </html>
