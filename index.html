@@ -3,33 +3,77 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مختبرات العلوم والرياضيات الافتراضية</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <link rel="icon" href="icons/icon-192.png">
-<title>المختبرات الافتراضية للصف التاسع</title>
+<link rel="stylesheet" href="vendor/fonts/cairo.css">
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:#0f172a;color:#f1f5f9;display:flex;flex-direction:column;align-items:center;padding:48px 20px}
-  h1{font-size:2.2rem;margin:0 0 8px;text-align:center}
-  p.sub{color:#94a3b8;margin:0 0 40px;text-align:center;font-size:1.1rem}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;width:100%;max-width:960px}
-  a.card{display:block;text-decoration:none;color:inherit;background:#1e293b;border:2px solid #334155;border-radius:20px;padding:36px 28px;text-align:center;transition:transform .15s,border-color .15s}
-  a.card:hover,a.card:focus{transform:translateY(-4px);border-color:var(--c);outline:none}
-  .icon{font-size:4rem;line-height:1}
-  .card h2{margin:16px 0 8px;font-size:1.7rem;color:var(--c)}
-  .card span{color:#cbd5e1;font-size:1.05rem}
-  footer{margin-top:48px;color:#64748b;font-size:.95rem;text-align:center;line-height:1.8}
+:root{color-scheme:dark;--bg:#0b1a24;--card:#12293a;--line:#24445a;--txt:#f2f5f7;--sub:#b8c7d1;--acc:#f2b632}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(1200px 600px at 80% -10%,#1b3b52 0,transparent 60%),var(--bg);color:var(--txt);font:18px/1.6 Cairo,Tahoma,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 24px 40px}
+header{display:flex;align-items:center;gap:18px;margin-bottom:22px}
+.logo{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#1f9d6b,#2b6cb0);display:grid;place-items:center;font-size:34px;flex:none}
+h1{margin:0;font-size:30px;line-height:1.25}
+header p{margin:2px 0 0;color:var(--sub);font-size:16px}
+h2{font-size:20px;margin:26px 0 12px;color:var(--acc);display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+a.card{display:flex;flex-direction:column;gap:6px;min-height:170px;padding:20px;border-radius:18px;background:var(--card);border:2px solid var(--line);color:inherit;text-decoration:none;transition:transform .15s,border-color .15s,background .15s}
+a.card:hover,a.card:focus-visible{border-color:var(--c);background:#173349;transform:translateY(-3px);outline:none}
+.ic{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:30px;background:var(--c)}
+.card b{font-size:22px;margin-top:6px}
+.card span{color:var(--sub);font-size:15px;line-height:1.55}
+.go{margin-top:auto;font-weight:700;color:var(--c);font-size:16px}
+footer{margin-top:30px;color:var(--sub);font-size:14px;text-align:center}
+@media (prefers-reduced-motion:reduce){a.card{transition:none}}
 </style>
 </head>
 <body>
-  <h1>المختبرات الافتراضية للصف التاسع</h1>
-  <p class="sub">اختر المختبر، ثم اضغط زر «الدخول إلى الواقع الافتراضي» داخل الصفحة على نظارة ميتا كويست</p>
-  <div class="grid">
-    <a class="card" href="biology/" style="--c:#4ade80"><div class="icon">🧬</div><h2>الأحياء</h2><span>مختبر الأحياء الافتراضي</span></a>
-    <a class="card" href="chemistry/" style="--c:#60a5fa"><div class="icon">⚗️</div><h2>الكيمياء</h2><span>مختبر الكيمياء الافتراضي</span></a>
-    <a class="card" href="physics/" style="--c:#f59e0b"><div class="icon">⚛️</div><h2>الفيزياء</h2><span>مختبر الفيزياء الافتراضي</span></a>
+<main>
+<header>
+  <div class="logo" aria-hidden="true">🥽</div>
+  <div>
+    <h1>مختبرات العلوم والرياضيات الافتراضية</h1>
+    <p>أربعة مختبرات ثلاثية الأبعاد تعمل داخل النظارة بدون إنترنت. اختر مختبرًا للبدء.</p>
   </div>
-  <footer>تعمل المختبرات على نظارة Meta Quest وفي أي متصفح حديث على الحاسوب، وتعمل دون إنترنت بعد أول تشغيل</footer>
+</header>
+
+<h2>العلوم · الصف التاسع</h2>
+<div class="grid">
+  <a class="card" href="biology/" style="--c:#1f9d6b">
+    <div class="ic" aria-hidden="true">🔬</div>
+    <b>مختبر الأحياء</b>
+    <span>المجهر وتراكيب الخلية، والكشف عن مكونات الغذاء، والأسموزية، وزمن رد الفعل.</span>
+    <span class="go">٤ محطات ←</span>
+  </a>
+  <a class="card" href="chemistry/" style="--c:#d9622b">
+    <div class="ic" aria-hidden="true">⚗️</div>
+    <b>مختبر الكيمياء</b>
+    <span>منحنى التبريد، والكروماتوجرافيا، والفلزات واللافلزات، ونمذجة الجزيئات، وسرعة التفاعل.</span>
+    <span class="go">٥ محطات ←</span>
+  </a>
+  <a class="card" href="physics/" style="--c:#2b6cb0">
+    <div class="ic" aria-hidden="true">🧲</div>
+    <b>مختبر الفيزياء</b>
+    <span>الزمن الدوري للبندول، وقياس السرعة، والكثافة بالإزاحة، والتوصيل الحراري.</span>
+    <span class="go">٤ محطات ←</span>
+  </a>
+</div>
+
+<h2>الرياضيات</h2>
+<div class="grid">
+  <a class="card" href="math/" style="--c:#b8860b">
+    <div class="ic" aria-hidden="true">📐</div>
+    <b>مختبر المجسمات</b>
+    <span>عدّ الأوجه والأحرف والرؤوس، وفرد الشبكة، وتغيير الأبعاد لحساب الحجم والمساحة، ثم اختبار قصير.</span>
+    <span class="go">ابدأ ←</span>
+  </a>
+</div>
+
+<footer>وجّه الشعاع نحو المختبر واضغط الزناد. للعودة إلى هذه القائمة اضغط «قائمة المختبرات» أسفل الشاشة.</footer>
+</main>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

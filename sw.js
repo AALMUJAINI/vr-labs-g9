@@ -1,18 +1,21 @@
 // يحفظ المختبرات على الجهاز لتعمل دون إنترنت بعد أول تشغيل
-const CACHE = 'vr-labs-g9-v2';
+const CACHE = 'vr-labs-g9-v3';
 const PRECACHE = [
   "./",
   "./biology/",
   "./chemistry/",
   "./physics/",
+  "./math/",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./manifest.webmanifest",
   "./sfx.js",
   "./vendor/fonts/cairo-arabic-400-normal.woff2",
   "./vendor/fonts/cairo-arabic-700-normal.woff2",
+  "./vendor/fonts/cairo-arabic-800-normal.woff2",
   "./vendor/fonts/cairo-latin-400-normal.woff2",
   "./vendor/fonts/cairo-latin-700-normal.woff2",
+  "./vendor/fonts/cairo-latin-800-normal.woff2",
   "./vendor/fonts/cairo.css",
   "./vendor/profiles/generic-hand/left.glb",
   "./vendor/profiles/generic-hand/profile.json",

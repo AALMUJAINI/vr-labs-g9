@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مختبر المجسمات</title>
+<meta name="claude:search" content="محاكاة ثلاثية الأبعاد تفاعلية لتعليم المجسمات في الرياضيات تعمل على الشاشة ومع نظارات الواقع الافتراضي. يختار الطالب مجسمًا مثل المكعب أو المنشور أو الأسطوانة، فيعدّ الأوجه والأحرف والرؤوس، ويفرد الشبكة، ويغيّر الأبعاد ليرى الحجم والمساحة، ثم يحل اختبارًا قصيرًا. مختبر افتراضي بغرفة فاتحة وقاعدة عرض ولوحات أزرار عائمة.">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="../vendor/fonts/cairo.css">
+<style>
+:root{color-scheme:light;--deep:#0d2440;--acc:#f2b632}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#bcd9ef;font-family:Cairo,Tahoma,Arial,sans-serif;color:#fff}
+canvas{display:block;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a id="homeBtn" href="../" aria-label="العودة إلى قائمة المختبرات">⌂ قائمة المختبرات</a>
+<style>#homeBtn{position:fixed;bottom:12px;left:12px;z-index:50;font:700 16px Cairo,Tahoma,sans-serif;min-height:44px;display:inline-flex;align-items:center;padding:6px 16px;border-radius:12px;background:#f2b632;color:#0d2440;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}#homeBtn:focus-visible{outline:3px solid #fff;outline-offset:2px}</style>
+
+<style>
+#bar{position:fixed;top:0;inset-inline:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;background:rgba(13,36,64,.9);z-index:5}
+#bar h1{font-size:20px;line-height:1.15;margin:0;font-weight:800;flex:1 1 180px}
+#bar h1 small{display:block;font-weight:400;font-size:13px;opacity:.8}
+.b{font:700 15px Cairo,Tahoma,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--acc);color:var(--deep);cursor:pointer}
+.b.alt{background:#24507f;color:#fff}
+.b:disabled{opacity:.55;cursor:default}
+.b:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#hint{position:fixed;bottom:12px;inset-inline:12px;text-align:center;pointer-events:none;z-index:4}
+#hint span{display:inline-block;background:rgba(255,255,255,.92);color:var(--deep);padding:6px 14px;border-radius:20px;font-size:14px}
+#cbx{position:fixed;top:8px;left:8px;display:none;gap:8px;z-index:6}
+body.cb #bar,body.cb #hint{display:none}
+body.cb #cbx{display:flex}
+#help{position:fixed;inset:0;background:rgba(13,36,64,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#help[hidden]{display:none}
+#help div{background:#fff;color:var(--deep);border-radius:16px;max-width:560px;max-height:90vh;overflow:auto;padding:20px 22px;font-size:16px;line-height:1.7}
+#help h2{margin:0 0 8px;font-size:22px}
+#help h3{margin:14px 0 4px;font-size:17px;color:#24507f}
+#help ul{margin:0;padding-inline-start:20px}
+</style>
+<div id="bar">
+  <h1>مختبر المجسمات<small>رياضيات الصفوف ٥–٨ · سلطنة عُمان</small></h1>
+  <button class="b" id="vrBtn">دخول الواقع الافتراضي</button>
+  <button class="b alt" id="cbBtn">نظارة الجوال</button>
+  <button class="b alt" id="helpBtn" aria-label="طريقة الاستخدام">؟</button>
+</div>
+<div id="hint"><span id="hintT">جارٍ تحميل المختبر…</span></div>
+<div id="cbx"><button class="b alt" id="cbRe">توسيط</button><button class="b" id="cbExit">خروج</button></div>
+
+<div id="help" hidden><div>
+  <h2>طريقة الاستخدام</h2>
+  <h3>على الشاشة (حاسوب، جوال، سبورة ذكية)</h3>
+  <ul><li>اسحب لتدوير المشهد، وقرّب بإصبعين أو بعجلة الفأرة.</li><li>انقر الأزرار داخل المشهد لاختيار المجسم وفرد الشبكة وتغيير الأبعاد.</li></ul>
+  <h3>نظارة مستقلة (Meta Quest أو Pico)</h3>
+  <ul><li>افتح رابط الصفحة في متصفح النظارة، ثم اضغط «دخول الواقع الافتراضي».</li><li>وجّه شعاع اليد أو وحدة التحكم نحو الزر واضغط الزناد، أو اقرص بإصبعيك.</li></ul>
+  <h3>نظارة كرتونية للجوال</h3>
+  <ul><li>أندرويد (Chrome): جرّب «دخول الواقع الافتراضي» أولًا، وإلا استخدم «نظارة الجوال».</li><li>آيفون: اضغط «نظارة الجوال»، واسمح بالوصول إلى الحركة، ثم ضع الجوال أفقيًا داخل النظارة.</li><li>للاختيار: انظر إلى الزر ثانية واحدة حتى تكتمل الدائرة الصفراء.</li></ul>
+  <h3>ملاحظة للمعلم</h3>
+  <ul><li>يحتاج الواقع الافتراضي إلى فتح الصفحة مباشرة عبر رابط https، لا داخل معاينة محادثة.</li><li>اقتراح نشاط: يتنبأ الطالب بعدد الأوجه قبل تفعيل «الرؤوس» و«الأحرف»، ثم يتحقق بنفسه.</li></ul>
+  <p style="text-align:center;margin:16px 0 0"><button class="b" id="helpClose">فهمت</button></p>
+</div></div>
+
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+const $=id=>document.getElementById(id);
+const PI=Math.PI, V3=THREE.Vector3, Y=new V3(0,1,0);
+const FONT='Cairo, Tahoma, Arial, sans-serif';
+const DIG='٠١٢٣٤٥٦٧٨٩';
+const ar=(n,d=0)=>{const s=typeof n==='number'?String(d?+n.toFixed(d):Math.round(n)):String(n);return s.replace(/\d/g,c=>DIG[c]).replace('.','٫')};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const S=0.06; // متر لكل سنتيمتر في المشهد
+const COLORS=[0xf6c945,0x4fb3e8,0xef6f6c,0x6cc58a,0xb38df0,0xf59b4c,0x5fd0c8,0xe57fb5];
+
+/* ---------- بيانات المجسمات ---------- */
+const SOL=[
+ {id:'cube',name:'المكعب',desc:'ستة أوجه مربعة متطابقة، وكل أحرفه متساوية الطول.',F:6,E:12,V:8,poly:true,
+  dims:[{k:'a',n:'طول الحرف (ل)',v:4}],vol:d=>d.a**3,volF:'ح = ل × ل × ل = ل³',area:d=>6*d.a*d.a,areaF:'م = ٦ × ل²'},
+ {id:'cuboid',name:'متوازي المستطيلات',desc:'ستة أوجه مستطيلة، وكل وجهين متقابلين متطابقان.',F:6,E:12,V:8,poly:true,
+  dims:[{k:'l',n:'الطول',v:5},{k:'w',n:'العرض',v:3},{k:'h',n:'الارتفاع',v:4}],
+  vol:d=>d.l*d.w*d.h,volF:'ح = الطول × العرض × الارتفاع',area:d=>2*(d.l*d.w+d.l*d.h+d.w*d.h),areaF:'م = ٢ × (ط×ع + ط×ر + ع×ر)'},
+ {id:'prism',name:'المنشور الثلاثي',desc:'قاعدتان مثلثتان متطابقتان وثلاثة أوجه جانبية مستطيلة.',F:5,E:9,V:6,poly:true,
+  dims:[{k:'a',n:'ضلع القاعدة',v:4},{k:'h',n:'ارتفاع المنشور',v:6}],
+  vol:d=>Math.sqrt(3)/4*d.a*d.a*d.h,volF:'ح = مساحة القاعدة × الارتفاع',area:d=>Math.sqrt(3)/2*d.a*d.a+3*d.a*d.h,areaF:'م = ٢ × مساحة القاعدة + محيط القاعدة × الارتفاع'},
+ {id:'pyramid',name:'الهرم الرباعي',desc:'قاعدة مربعة وأربعة أوجه مثلثة تلتقي في رأس واحد.',F:5,E:8,V:5,poly:true,
+  dims:[{k:'a',n:'ضلع القاعدة',v:4},{k:'h',n:'الارتفاع',v:4}],
+  vol:d=>d.a*d.a*d.h/3,volF:'ح = ١/٣ × مساحة القاعدة × الارتفاع',area:d=>d.a*d.a+2*d.a*Math.hypot(d.h,d.a/2),areaF:'م = مساحة القاعدة + مساحة الأوجه المثلثة'},
+ {id:'cyl',name:'الأسطوانة',desc:'قاعدتان دائريتان متطابقتان ووجه جانبي منحنٍ.',F:3,E:2,V:0,curv:'وجهان مستويان ووجه منحنٍ، وحرفان منحنيان، ولا رؤوس لها.',
+  dims:[{k:'r',n:'نصف القطر (نق)',v:2},{k:'h',n:'الارتفاع (ع)',v:5}],
+  vol:d=>PI*d.r*d.r*d.h,volF:'ح = ط × نق² × ع',area:d=>2*PI*d.r*d.r+2*PI*d.r*d.h,areaF:'م = ٢ × ط × نق² + ٢ × ط × نق × ع'},
+ {id:'cone',name:'المخروط',desc:'قاعدة دائرية ووجه منحنٍ يلتقي في رأس.',F:2,E:1,V:1,curv:'وجه مستوٍ ووجه منحنٍ، وحرف منحنٍ واحد، ورأس واحد.',
+  dims:[{k:'r',n:'نصف القطر (نق)',v:2},{k:'h',n:'الارتفاع (ع)',v:5}],
+  vol:d=>PI*d.r*d.r*d.h/3,volF:'ح = ١/٣ × ط × نق² × ع',area:d=>PI*d.r*d.r+PI*d.r*Math.hypot(d.r,d.h),areaF:'م = ط × نق² + ط × نق × الارتفاع الجانبي'},
+ {id:'sphere',name:'الكرة',desc:'سطح منحنٍ واحد، وكل نقاطه على البعد نفسه من المركز.',F:1,E:0,V:0,curv:'وجه منحنٍ واحد، ولا أحرف ولا رؤوس لها.',noNet:true,
+  dims:[{k:'r',n:'نصف القطر (نق)',v:3}],vol:d=>4/3*PI*d.r**3,volF:'ح = ٤/٣ × ط × نق³',area:d=>4*PI*d.r*d.r,areaF:'م = ٤ × ط × نق²'}
+];
+
+/* ---------- المشهد ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xbcd9ef);
+scene.fog=new THREE.Fog(0xbcd9ef,9,22);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.05,60);
+scene.add(camera);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a9bb0,1.15));
+const sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(1.5,3.5,2);scene.add(sun);
+
+const floor=new THREE.Mesh(new THREE.CircleGeometry(14,64),new THREE.MeshStandardMaterial({color:0xe8eef5,roughness:.95}));
+floor.rotation.x=-PI/2;scene.add(floor);
+const grid=new THREE.GridHelper(14,28,0xa8bdd3,0xc9d7e6);grid.position.y=.002;scene.add(grid);
+const ped=new THREE.Mesh(new THREE.CylinderGeometry(.3,.36,1,48),new THREE.MeshStandardMaterial({color:0x24507f,roughness:.6}));
+ped.position.set(0,.5,-1.35);scene.add(ped);
+const pedTop=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.02,48),new THREE.MeshStandardMaterial({color:0xf2b632,roughness:.5}));
+pedTop.position.set(0,1.008,-1.35);scene.add(pedTop);
+// أشكال زخرفية بعيدة
+const deco=[];
+[[new THREE.IcosahedronGeometry(.6),-5,2.6,-6,0xf6c945],[new THREE.OctahedronGeometry(.55),5,3,-5,0x4fb3e8],[new THREE.TorusGeometry(.5,.16,16,48),-6,2.2,2,0xef6f6c],[new THREE.DodecahedronGeometry(.55),6,2.4,1.5,0x6cc58a],[new THREE.TetrahedronGeometry(.7),0,3.6,-8,0xb38df0]]
+ .forEach(([g,x,y,z,c])=>{const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:c,roughness:.4,flatShading:true}));m.position.set(x,y,z);scene.add(m);deco.push(m)});
+
+/* ---------- أدوات الرسم على اللوحات ---------- */
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function wrap(c,text,maxW){const out=[];let line='';for(const w of text.split(' ')){const t=line?line+' '+w:w;if(c.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}if(line)out.push(line);return out}
+function fitText(c,t,x,y,maxW){const w=c.measureText(t).width;if(w>maxW){const k=maxW/w;c.font=c.font.replace(/(\d+)px/,m=>Math.floor(parseInt(m)*k)+'px')}c.fillText(t,x,y)}
+const ui=[],panels=[];
+function texMat(cv){const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return [t,new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false})]}
+class Btn{
+ constructor(w,h,label,on,kind='n'){this.label=label;this.on=on;this.st={hover:false,active:false,kind};this.enabled=!!on;
+  this.cv=document.createElement('canvas');this.cv.width=512;this.cv.height=Math.round(512*h/w);this.c=this.cv.getContext('2d');
+  const [t,m]=texMat(this.cv);this.tex=t;this.mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);this.mesh.userData.btn=this;ui.push(this);this.draw()}
+ set(k,v){if(this.st[k]!==v){this.st[k]=v;this.draw()}}
+ setLabel(l){if(l!==this.label){this.label=l;this.draw()}}
+ draw(){const c=this.c,W=this.cv.width,H=this.cv.height,s=this.st;c.clearRect(0,0,W,H);
+  const bg=s.kind==='good'?'#2e9e5b':s.kind==='bad'?'#d6453d':s.kind==='label'?'#0d2440':s.active?'#f2b632':s.hover?'#2f6aa6':'#173a63';
+  rr(c,6,6,W-12,H-12,Math.min(H*.32,40));c.fillStyle=bg;c.fill();
+  if(s.hover&&this.enabled){c.lineWidth=8;c.strokeStyle='#ffffff';c.stroke()}
+  c.fillStyle=s.active&&s.kind==='n'?'#0d2440':'#ffffff';c.font=`700 ${Math.round(H*.42)}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.direction='rtl';
+  fitText(c,this.label,W/2,H/2+H*.04,W-48);this.tex.needsUpdate=true}
+}
+class Panel{
+ constructor(w,h,fn,res=1024){this.fn=fn;this.cv=document.createElement('canvas');this.cv.width=res;this.cv.height=Math.round(res*h/w);this.c=this.cv.getContext('2d');
+  const [t,m]=texMat(this.cv);this.tex=t;this.mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);panels.push(this);this.draw()}
+ draw(){this.c.clearRect(0,0,this.cv.width,this.cv.height);this.fn(this.c,this.cv.width,this.cv.height);this.tex.needsUpdate=true}
+}
+
+/* ---------- بناء المجسمات (الشبكة تُطوى لتكوّن المجسم) ---------- */
+const EG=new THREE.CylinderGeometry(1,1,1,8), VG=new THREE.SphereGeometry(.013,12,8), ER=.0035;
+const edgeMat=new THREE.MeshStandardMaterial({color:0x14283f,roughness:.4});
+const vertMat=new THREE.MeshStandardMaterial({color:0xe5383b,emissive:0x660000,roughness:.3});
+const faceMat=c=>new THREE.MeshStandardMaterial({color:c,side:THREE.DoubleSide,roughness:.55,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+const p3=p=>new V3(p[0],0,p[1]);
+function newModel(){const M={root:new THREE.Group(),holder:new THREE.Group(),net:new THREE.Group(),hinges:[],edges:[],verts:[],extras:[]};M.root.add(M.holder);M.holder.add(M.net);
+ M.upd=t=>{for(const h of M.hinges)h.pv.rotation.x=-h.fold*(1-t);M.custom&&M.custom(t)};return M}
+function edgeBar(a,b,parent,M){const d=b.clone().sub(a),m=new THREE.Mesh(EG,edgeMat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(Y,d.clone().normalize());m.scale.set(ER,d.length(),ER);parent.add(m);M.edges.push(m);return m}
+function vert(p,parent,M){const m=new THREE.Mesh(VG,vertMat);m.position.copy(p);m.visible=false;parent.add(m);M.verts.push(m)}
+function ring(parent,r,M){const g=new THREE.TorusGeometry(r,ER,6,72);g.rotateX(PI/2);const m=new THREE.Mesh(g,edgeMat);parent.add(m);return m}
+function face(parent,poly,color,M){
+ const g=new THREE.ShapeGeometry(new THREE.Shape(poly.map(p=>new THREE.Vector2(p[0],p[1]))));g.rotateX(PI/2);
+ parent.add(new THREE.Mesh(g,faceMat(color)));
+ poly.forEach((p,i)=>{edgeBar(p3(p),p3(poly[(i+1)%poly.length]),parent,M);vert(p3(p),parent,M)})}
+function hinge(parent,pPoly,i,make,fold,color,M){
+ const n=pPoly.length,p1=pPoly[i],p2=pPoly[(i+1)%n];
+ const c=pPoly.reduce((a,p)=>[a[0]+p[0]/n,a[1]+p[1]/n],[0,0]),mid=[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2];
+ let dx=p2[0]-p1[0],dz=p2[1]-p1[1];const L=Math.hypot(dx,dz);dx/=L;dz/=L;
+ if((c[0]-mid[0])*(-dz)+(c[1]-mid[1])*dx>0){dx=-dx;dz=-dz}
+ const pv=new THREE.Group();pv.rotation.order='YXZ';pv.position.set(mid[0],0,mid[1]);pv.rotation.y=Math.atan2(-dz,dx);parent.add(pv);
+ const poly=make(L);face(pv,poly,color,M);M.hinges.push({pv,fold});return {frame:pv,poly}}
+const rect=h=>L=>[[-L/2,0],[L/2,0],[L/2,h],[-L/2,h]];
+function buildPoly(id,d){
+ const M=newModel(),N=M.net;let k=0;const col=()=>COLORS[k++%COLORS.length];
+ if(id==='cube'||id==='cuboid'){
+  const L=(d.l??d.a)*S,W=(d.w??d.a)*S,H=(d.h??d.a)*S,base=[[-L/2,-W/2],[L/2,-W/2],[L/2,W/2],[-L/2,W/2]];
+  face(N,base,col(),M);const back=hinge(N,base,0,rect(H),PI/2,col(),M);
+  for(const i of [1,2,3])hinge(N,base,i,rect(H),PI/2,col(),M);
+  hinge(back.frame,back.poly,2,rect(W),PI/2,col(),M);
+ }else if(id==='prism'){
+  const a=d.a*S,H=d.h*S,R=a/Math.sqrt(3),base=[90,210,330].map(t=>[R*Math.cos(t*PI/180),R*Math.sin(t*PI/180)]);
+  face(N,base,col(),M);const r0=hinge(N,base,0,rect(H),PI/2,col(),M);hinge(N,base,1,rect(H),PI/2,col(),M);hinge(N,base,2,rect(H),PI/2,col(),M);
+  hinge(r0.frame,r0.poly,2,L=>[[-L/2,0],[L/2,0],[0,L*Math.sqrt(3)/2]],PI/2,col(),M);
+ }else{
+  const a=d.a*S,h=d.h*S,s=Math.hypot(h,a/2),fold=PI-Math.atan2(h,a/2),base=[[-a/2,-a/2],[a/2,-a/2],[a/2,a/2],[-a/2,a/2]];
+  face(N,base,col(),M);for(let i=0;i<4;i++)hinge(N,base,i,L=>[[-L/2,0],[L/2,0],[0,s]],fold,col(),M);
+ }
+ return M}
+function gridGeo(cols,rows){const g=new THREE.BufferGeometry(),pos=new Float32Array(cols*rows*3);g.setAttribute('position',new THREE.BufferAttribute(pos,3));const idx=[];
+ for(let u=0;u<cols-1;u++)for(let v=0;v<rows-1;v++){const a=u*rows+v,b=a+1,c=a+rows,e=c+1;idx.push(a,c,b,b,c,e)}g.setIndex(idx);return [g,pos]}
+function capPivot(M,y,r,color){const pv=new THREE.Group();pv.position.set(0,y,r);M.net.add(pv);const dg=new THREE.CircleGeometry(r,72);dg.rotateX(-PI/2);
+ const disk=new THREE.Mesh(dg,faceMat(color));disk.position.set(0,0,-r);pv.add(disk);ring(disk,r,M);return pv}
+function buildCyl(d){
+ const M=newModel(),r=d.r*S,h=d.h*S,U=72,[g,pos]=gridGeo(U+1,2);M.net.add(new THREE.Mesh(g,faceMat(COLORS[1])));
+ const top=capPivot(M,h,r,COLORS[0]),bot=capPivot(M,0,r,COLORS[2]);
+ M.custom=t=>{const k=1-t;for(let u=0;u<=U;u++){const s=r*(-PI+2*PI*u/U);let x,z;if(k<1e-3){x=s;z=r}else{const R=r/k,a=s/R;x=R*Math.sin(a);z=r-R*(1-Math.cos(a))}
+  for(let j=0;j<2;j++){const o=(u*2+j)*3;pos[o]=x;pos[o+1]=j*h;pos[o+2]=z}}
+  g.attributes.position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();top.rotation.x=t*PI/2;bot.rotation.x=-t*PI/2};
+ return M}
+function buildCone(d){
+ const M=newModel(),r=d.r*S,h=d.h*S,l=Math.hypot(r,h),U=72,Vn=12,[g,pos]=gridGeo(U+1,Vn+1);M.net.add(new THREE.Mesh(g,faceMat(COLORS[4])));
+ const apex=new V3(0,h,0),gd=new V3(0,-h,r).divideScalar(l),X=new V3(1,0,0),A=[],B=[];
+ for(let u=0;u<=U;u++){const ph=-PI+2*PI*u/U,bp=new V3(r*Math.sin(ph),0,r*Math.cos(ph)),ps=ph*r/l,dir=gd.clone().multiplyScalar(Math.cos(ps)).addScaledVector(X,Math.sin(ps));
+  for(let v=0;v<=Vn;v++){const q=v/Vn;A.push(apex.clone().lerp(bp,q));B.push(apex.clone().addScaledVector(dir,q*l))}}
+ const base=capPivot(M,0,r,COLORS[0]),th=Math.atan2(-h/l,-r/l);vert(apex,M.net,M);
+ const tmp=new V3();
+ M.custom=t=>{for(let i=0;i<A.length;i++){tmp.copy(A[i]).lerp(B[i],t);pos[i*3]=tmp.x;pos[i*3+1]=tmp.y;pos[i*3+2]=tmp.z}
+  g.attributes.position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();base.rotation.x=t*th};
+ return M}
+function buildSphere(d){
+ const M=newModel(),r=d.r*S,s=new THREE.Mesh(new THREE.SphereGeometry(r,64,40),faceMat(COLORS[3]));s.position.y=r;M.net.add(s);
+ const eq=ring(M.net,r,M);eq.position.y=r;
+ const rad=edgeBar(new V3(0,r,0),new V3(r,r,0),M.net,M);M.edges.pop();rad.material=vertMat;rad.scale.x=rad.scale.z=ER*1.6;rad.visible=false;M.extras.push(rad);
+ const ctr=new THREE.Mesh(VG,vertMat);ctr.position.set(0,r,0);ctr.visible=false;M.net.add(ctr);M.extras.push(ctr);
+ return M}
+function flatInfo(M,tilt){
+ M.upd(1);M.holder.rotation.x=tilt;M.root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(M.net),sz=b.getSize(new V3()),c=b.getCenter(new V3());
+ const s=Math.min(1,.95/Math.max(sz.x,sz.y,sz.z));M.flat={tilt,s,off:new V3(-c.x*s,.05-b.min.y*s,.1-c.z*s)};M.holder.rotation.x=0;M.upd(0)}
+function build(id,d){let M;
+ if(id==='cyl'){M=buildCyl(d);flatInfo(M,0)}else if(id==='cone'){M=buildCone(d);flatInfo(M,0)}else if(id==='sphere'){M=buildSphere(d);M.upd(0)}
+ else{M=buildPoly(id,d);flatInfo(M,1.15)}return M}
+function dispose(M){M.root.traverse(o=>{if(o.isMesh){if(o.geometry!==EG&&o.geometry!==VG)o.geometry.dispose();if(o.material!==edgeMat&&o.material!==vertMat)o.material.dispose()}})}
+
+/* ---------- الحالة ---------- */
+let cur=0,dims={},model=null,netT=0,netTarget=0,rotY=0,spin=true,showV=false,showE=false,note='',noteT=0;
+const quiz={on:false,i:0,score:0,list:[],answered:false,done:false,fb:null};
+
+function applyToggles(){if(!model)return;model.verts.forEach(v=>v.visible=showV);
+ edgeMat.color.set(showE?0xff8c1a:0x14283f);edgeMat.emissive.set(showE?0x663300:0x000000);
+ model.edges.forEach(e=>{e.scale.x=e.scale.z=showE?ER*2.2:ER});model.extras.forEach(e=>e.visible=showE)}
+function rebuild(){if(model){scene.remove(model.root);dispose(model)}model=build(SOL[cur].id,dims);model.root.position.set(0,1.02,-1.35);scene.add(model.root);applyModel(ease(netT));applyToggles()}
+const ease=t=>t*t*(3-2*t);
+function applyModel(e){const M=model;if(SOL[cur].noNet)e=0;M.upd(e);if(M.flat){M.holder.rotation.x=e*M.flat.tilt;M.holder.position.copy(M.flat.off).multiplyScalar(e);M.holder.scale.setScalar(1+(M.flat.s-1)*e)}M.root.rotation.y=rotY}
+function selectSolid(i,d){cur=i;dims={};SOL[i].dims.forEach(x=>dims[x.k]=x.v);if(d)Object.assign(dims,d);
+ if(SOL[i].noNet){netTarget=0;netT=0}rebuild();refresh()}
+function refresh(){SOL.forEach((s,i)=>{s.btn.set('active',!quiz.on&&i===cur);s.btn.enabled=!quiz.on});
+ netBtn.set('active',netTarget===1);vBtn.set('active',showV);eBtn.set('active',showE);spinBtn.set('active',spin);quizBtn.set('active',quiz.on);
+ const s=SOL[cur];rows.forEach((r,k)=>{const vis=!quiz.on&&k<s.dims.length;r.forEach(b=>b.mesh.visible=vis);if(vis)r[1].setLabel(`${s.dims[k].n}: ${ar(dims[s.dims[k].k])} سم`)});
+ if(!quiz.on){ansBtns.forEach(b=>b.mesh.visible=false);nextBtn.mesh.visible=false}
+ info.draw();try{window.claude?.hot?.snapshot?.(()=>({cur,dims}))}catch(e){}}
+function changeDim(k,dl){const key=SOL[cur].dims[k].k;dims[key]=clamp(dims[key]+dl,1,8);rebuild();refresh()}
+function flash(t){note=t;noteT=3;info.draw()}
+
+/* ---------- لوحات الواجهة داخل المشهد ---------- */
+const facing=(g,y)=>{g.lookAt(0,y,0)};
+const banner=new Panel(1.5,.24,(c,W,H)=>{rr(c,4,4,W-8,H-8,40);c.fillStyle='rgba(13,36,64,.92)';c.fill();c.fillStyle='#f2b632';c.font=`800 ${H*.42}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.direction='rtl';c.fillText('مختبر المجسمات',W/2,H*.4);c.fillStyle='#d7e6f5';c.font=`400 ${H*.2}px ${FONT}`;c.fillText('عُدّ · افرد الشبكة · احسب الحجم والمساحة',W/2,H*.76)});
+banner.mesh.position.set(0,2.3,-2.4);scene.add(banner.mesh);
+
+const menu=new THREE.Group();menu.position.set(-1.05,1.45,-1);scene.add(menu);facing(menu,1.45);
+const mTitle=new Panel(.56,.09,(c,W,H)=>{c.fillStyle='#0d2440';c.font=`800 ${H*.55}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.direction='rtl';c.fillText('اختر المجسم',W/2,H/2)},512);
+mTitle.mesh.position.set(0,.43,0);menu.add(mTitle.mesh);
+SOL.forEach((s,i)=>{const b=new Btn(.56,.105,s.name,()=>{if(!quiz.on)selectSolid(i)});b.mesh.position.set(0,.31-i*.125,0);menu.add(b.mesh);s.btn=b});
+
+const right=new THREE.Group();right.position.set(1.05,1.45,-1);scene.add(right);facing(right,1.45);
+const info=new Panel(.8,.74,drawInfo);info.mesh.position.set(0,.17,0);right.add(info.mesh);
+const rows=[0,1,2].map(k=>{const y=-.27-k*.12,m=new Btn(.12,.1,'−',()=>changeDim(k,-1)),l=new Btn(.5,.1,'',null,'label'),p=new Btn(.12,.1,'+',()=>changeDim(k,1));
+ m.mesh.position.set(-.33,y,0);l.mesh.position.set(0,y,0);p.mesh.position.set(.33,y,0);right.add(m.mesh,l.mesh,p.mesh);return [m,l,p]});
+const ansBtns=[0,1,2].map(k=>{const b=new Btn(.78,.1,'',()=>answer(k));b.mesh.position.set(0,-.27-k*.12,0);b.mesh.visible=false;right.add(b.mesh);return b});
+const nextBtn=new Btn(.4,.1,'التالي',()=>nextQ());nextBtn.mesh.position.set(0,-.63,0);nextBtn.mesh.visible=false;right.add(nextBtn.mesh);
+
+const ctl=new THREE.Group();ctl.position.set(0,.74,-.85);scene.add(ctl);ctl.lookAt(0,1.6,0);
+const netBtn=new Btn(.27,.1,'الشبكة',()=>{if(SOL[cur].noNet){flash('الكرة ليس لها شبكة مستوية؛ لا يمكن فردها دون تمزيق.');return}netTarget=netTarget?0:1;refresh()});
+const vBtn=new Btn(.27,.1,'الرؤوس',()=>{showV=!showV;applyToggles();refresh()});
+const eBtn=new Btn(.27,.1,'الأحرف',()=>{showE=!showE;applyToggles();refresh()});
+const spinBtn=new Btn(.27,.1,'تدوير',()=>{spin=!spin;refresh()});
+const quizBtn=new Btn(.27,.1,'اختبار',()=>{quiz.on?endQuiz():startQuiz()});
+const resetBtn=new Btn(.27,.1,'إعادة الضبط',()=>{netTarget=0;showV=showE=false;spin=true;if(quiz.on)endQuiz();selectSolid(cur)});
+[netBtn,vBtn,eBtn,spinBtn,quizBtn,resetBtn].forEach((b,i)=>{b.mesh.position.set(.725-i*.29,0,0);ctl.add(b.mesh)});
+
+function drawInfo(c,W,H){
+ rr(c,4,4,W-8,H-8,40);c.fillStyle='rgba(13,36,64,.95)';c.fill();
+ c.direction='rtl';c.textAlign='right';c.textBaseline='alphabetic';const X=W-56,mw=W-112;let y=92;
+ const lines=(t,font,color,lh)=>{c.font=font;c.fillStyle=color;for(const l of wrap(c,t,mw)){c.fillText(l,X,y);y+=lh}};
+ if(quiz.on){
+  c.fillStyle='#f2b632';c.font=`800 58px ${FONT}`;c.fillText('اختبار سريع',X,y);y+=56;
+  c.fillStyle='#9fc3e6';c.font=`700 32px ${FONT}`;
+  if(quiz.done){y+=40;lines(`نتيجتك ${ar(quiz.score)} من ${ar(quiz.list.length)}`,`800 72px ${FONT}`,'#ffffff',90);
+   const p=quiz.score/quiz.list.length;lines(p>=.8?'ممتاز! أنت تتقن خصائص المجسمات.':p>=.5?'جيد! راجع المجسمات التي أخطأت فيها ثم أعد المحاولة.':'لا بأس، استكشف المجسمات من القائمة ثم أعد الاختبار.',`400 38px ${FONT}`,'#d7e6f5',54);return}
+  c.fillText(`السؤال ${ar(quiz.i+1)} من ${ar(quiz.list.length)}   ·   النتيجة ${ar(quiz.score)}`,X,y);y+=78;
+  const q=quiz.list[quiz.i];lines(q.text,`700 46px ${FONT}`,'#ffffff',64);
+  if(quiz.fb){y+=24;lines(quiz.fb.text,`700 36px ${FONT}`,quiz.fb.ok?'#7be0a1':'#ff9a93',52)}
+  else{y+=24;lines('اختر الإجابة من الأزرار في الأسفل.',`400 32px ${FONT}`,'#9fc3e6',46)}
+  return}
+ const s=SOL[cur];
+ c.fillStyle='#f2b632';c.font=`800 64px ${FONT}`;c.fillText(s.name,X,y);y+=56;
+ lines(s.desc,`400 38px ${FONT}`,'#d7e6f5',50);y+=8;
+ const bw=(mw-48)/3,bh=148;
+ [['الأوجه',s.F],['الأحرف',s.E],['الرؤوس',s.V]].forEach(([lab,val],i)=>{const bx=X-(i+1)*bw-i*24;rr(c,bx,y,bw,bh,24);c.fillStyle='#173a63';c.fill();
+  c.textAlign='center';c.fillStyle='#9fc3e6';c.font=`700 32px ${FONT}`;c.fillText(lab,bx+bw/2,y+46);c.fillStyle='#ffffff';c.font=`800 72px ${FONT}`;c.fillText(ar(val),bx+bw/2,y+124)});
+ c.textAlign='right';y+=bh+46;
+ if(s.poly)lines(`أويلر: الأوجه + الرؤوس − الأحرف = ${ar(s.F)} + ${ar(s.V)} − ${ar(s.E)} = ٢`,`400 36px ${FONT}`,'#d7e6f5',48);
+ else lines(s.curv,`400 36px ${FONT}`,'#d7e6f5',48);
+ y+=4;c.fillStyle='#2f5a88';c.fillRect(56,y-22,mw,3);y+=30;
+ const exact=s.id==='cube'||s.id==='cuboid'||(s.id==='pyramid'&&Number.isInteger(s.vol(dims)));
+ const val=(v,u)=>`${exact?'=':'≈'} ${ar(v,exact?0:2)} ${u}`;
+ lines('الحجم:  '+s.volF,`700 38px ${FONT}`,'#ffffff',50);lines(val(s.vol(dims),'سم³'),`800 54px ${FONT}`,'#f2b632',70);
+ lines('المساحة الكلية:  '+s.areaF,`700 38px ${FONT}`,'#ffffff',50);lines(val(s.area(dims),'سم²'),`800 54px ${FONT}`,'#f2b632',66);
+ if(!s.poly)lines('ط ≈ ٣٫١٤',`400 28px ${FONT}`,'#9fc3e6',38);
+ if(s.id==='cuboid')lines('ط: الطول، ع: العرض، ر: الارتفاع',`400 28px ${FONT}`,'#9fc3e6',38);
+ if(note){y+=6;lines(note,`700 32px ${FONT}`,'#ff9a93',44)}
+}
+
+/* ---------- الاختبار ---------- */
+function numOpts(ans,extra,fmt){const set=new Set([ans]);for(const e of extra)if(set.size<3&&e>=0&&e!==ans)set.add(e);let k=1;while(set.size<3){const c=ans+(k%2?k:-k);if(c>=0)set.add(c);k++}
+ return {opts:shuffle([...set]).map(fmt),ans:fmt(ans)}}
+const WORD={F:'أوجه',E:'أحرف',V:'رؤوس'};
+function makeQ(type){
+ if(type==='count'){const si=rnd(7),s=SOL[si],key='FEV'[rnd(3)];return {si,text:`كم عدد ${WORD[key]} ${s.name}؟`,...numOpts(s[key],[s.F,s.E,s.V],v=>ar(v)),exp:`${s.name}: الأوجه ${ar(s.F)}، الأحرف ${ar(s.E)}، الرؤوس ${ar(s.V)}.`}}
+ if(type==='name'){const si=rnd(7),others=shuffle(SOL.filter((_,j)=>j!==si)).slice(0,2).map(x=>x.name);return {si,text:'ما اسم المجسم المعروض على القاعدة أمامك؟',opts:shuffle([SOL[si].name,...others]),ans:SOL[si].name,exp:`إنه ${SOL[si].name}: ${SOL[si].desc}`}}
+ if(type==='vol'){const l=2+rnd(5),w=2+rnd(4),h=2+rnd(5),v=l*w*h;return {si:1,d:{l,w,h},text:`احسب حجم متوازي مستطيلات طوله ${ar(l)} سم، وعرضه ${ar(w)} سم، وارتفاعه ${ar(h)} سم.`,...numOpts(v,[2*(l*w+l*h+w*h),l*w+h,v+l*w],x=>ar(x)+' سم³'),exp:`الحجم = ${ar(l)} × ${ar(w)} × ${ar(h)} = ${ar(v)} سم³`}}
+ if(type==='area'){const a=2+rnd(5);return {si:0,d:{a},text:`ما المساحة الكلية لسطح مكعب طول حرفه ${ar(a)} سم؟`,...numOpts(6*a*a,[a**3,4*a*a],x=>ar(x)+' سم²'),exp:`المساحة = ٦ × ${ar(a)} × ${ar(a)} = ${ar(6*a*a)} سم²`}}
+ if(type==='cyl'){const r=1+rnd(3),h=2+rnd(5),f=x=>ar(x,2)+' سم³',v=+(3.14*r*r*h).toFixed(2),o=shuffle([v,+(2*3.14*r*h).toFixed(2),+(3.14*r*h).toFixed(2)].filter((x,i,a)=>a.indexOf(x)===i));
+  while(o.length<3)o.push(+(v+3.14).toFixed(2));return {si:4,d:{r,h},text:`أسطوانة نصف قطرها ${ar(r)} سم وارتفاعها ${ar(h)} سم. ما حجمها تقريبًا؟ (ط ≈ ٣٫١٤)`,opts:o.map(f),ans:f(v),exp:`الحجم = ٣٫١٤ × ${ar(r)}² × ${ar(h)} ≈ ${f(v)}`}}
+ const si=rnd(4),s=SOL[si];return {si,text:`مجسم له ${ar(s.F)} أوجه و${ar(s.V)} رؤوس. كم عدد أحرفه؟`,...numOpts(s.E,[s.F+s.V,s.E+2],v=>ar(v)),exp:`الأحرف = الأوجه + الرؤوس − ٢ = ${ar(s.F)} + ${ar(s.V)} − ٢ = ${ar(s.E)}`}
+}
+function startQuiz(){quiz.on=true;quiz.done=false;quiz.i=0;quiz.score=0;quiz.list=shuffle(['count','count','count','name','name','vol','area','euler','euler','cyl']).map(makeQ);netTarget=0;showQ()}
+function showQ(){quiz.answered=false;quiz.fb=null;const q=quiz.list[quiz.i];selectSolid(q.si,q.d);
+ ansBtns.forEach((b,k)=>{b.setLabel(q.opts[k]);b.set('kind','n');b.mesh.visible=true});nextBtn.mesh.visible=false;refresh()}
+function answer(k){if(quiz.done){if(k===0)startQuiz();return}if(quiz.answered)return;quiz.answered=true;const q=quiz.list[quiz.i],ok=q.opts[k]===q.ans;if(ok)quiz.score++;
+ ansBtns.forEach((b,j)=>{if(q.opts[j]===q.ans)b.set('kind','good');else if(j===k)b.set('kind','bad')});
+ quiz.fb={ok,text:(ok?'إجابة صحيحة! ':'إجابة غير صحيحة. ')+q.exp};nextBtn.setLabel(quiz.i<quiz.list.length-1?'السؤال التالي':'عرض النتيجة');nextBtn.mesh.visible=true;info.draw()}
+function nextQ(){if(quiz.done){endQuiz();return}if(quiz.i<quiz.list.length-1){quiz.i++;showQ();return}
+ quiz.done=true;ansBtns.forEach((b,j)=>{b.mesh.visible=j===0;b.set('kind','n')});ansBtns[0].setLabel('أعد الاختبار');nextBtn.setLabel('إنهاء الاختبار');info.draw()}
+function endQuiz(){quiz.on=false;quiz.done=false;selectSolid(cur)}
+
+/* ---------- التفاعل: فأرة/لمس، وحدات تحكم، نظرة ---------- */
+const ray=new THREE.Raycaster(),tmpM=new THREE.Matrix4(),o3=new V3(),d3=new V3();
+const shown=o=>{while(o){if(!o.visible)return false;o=o.parent}return true};
+function pick(){const objs=ui.filter(b=>b.enabled&&shown(b.mesh)).map(b=>b.mesh);const h=ray.intersectObjects(objs,false)[0];return h?{b:h.object.userData.btn,d:h.distance}:null}
+function press(b){if(b&&b.enabled)b.on()}
+
+const ret=new THREE.Group();ret.position.z=-1;ret.visible=false;camera.add(ret);
+const ringM=new THREE.Mesh(new THREE.RingGeometry(.008,.013,32),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false,transparent:true}));ringM.renderOrder=999;ret.add(ringM);
+const progM=new THREE.Mesh(new THREE.RingGeometry(.015,.021,32,1,PI/2,.001),new THREE.MeshBasicMaterial({color:0xf2b632,depthTest:false,transparent:true,side:THREE.DoubleSide}));progM.renderOrder=999;ret.add(progM);
+let lastP=0;function setProg(p){if(Math.abs(p-lastP)<.01)return;lastP=p;progM.geometry.dispose();progM.geometry=new THREE.RingGeometry(.015,.021,32,1,PI/2,Math.max(.001,p)*2*PI)}
+
+let gazeT=null,dwell=0,lock=false;
+const ctrls=[0,1].map(i=>{const c=renderer.xr.getController(i);c.userData={mode:null,hover:null};
+ const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(),new V3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffffff}));line.scale.z=3;line.visible=false;c.add(line);c.userData.line=line;
+ c.addEventListener('connected',e=>{c.userData.mode=e.data.targetRayMode;line.visible=c.userData.mode==='tracked-pointer'});
+ c.addEventListener('disconnected',()=>{c.userData.mode=null;line.visible=false});
+ c.addEventListener('select',()=>{if(c.userData.mode==='tracked-pointer')press(c.userData.hover);else press(gazeT)});
+ scene.add(c);return c});
+
+const controls=new OrbitControls(camera,renderer.domElement);controls.enablePan=false;controls.enableDamping=true;controls.minDistance=.8;controls.maxDistance=8;controls.maxPolarAngle=1.75;
+let lastAspect=0;
+function fitCam(){const vf=camera.fov*PI/180,hf=2*Math.atan(Math.tan(vf/2)*camera.aspect),dist=Math.max(1.6/Math.tan(hf/2),.8/Math.tan(vf/2),1.8);
+ controls.target.set(0,1.38,-1.05);camera.position.set(0,1.62,-1.05+dist);controls.update();lastAspect=camera.aspect}
+
+let cb=false,orientOK=false,ori=null,yawRef=null,look={yaw:0,pitch:0},drag=null,pd=null,saved=null;
+const mouse=new THREE.Vector2();let mouseIn=false;
+const ndc=e=>new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+const dom=renderer.domElement;
+dom.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY,t:performance.now()};if(cb)drag={x:e.clientX,y:e.clientY}});
+dom.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mouse.copy(ndc(e));mouseIn=true}
+ if(cb&&!orientOK&&drag){look.yaw+=(e.clientX-drag.x)*.005;look.pitch=clamp(look.pitch+(e.clientY-drag.y)*.005,-1.4,1.4);drag={x:e.clientX,y:e.clientY}}});
+dom.addEventListener('pointerup',e=>{drag=null;if(!pd)return;const tap=Math.hypot(e.clientX-pd.x,e.clientY-pd.y)<10&&performance.now()-pd.t<600;pd=null;if(!tap)return;
+ if(cb){press(gazeT);return}ray.setFromCamera(ndc(e),camera);const h=pick();if(h)press(h.b)});
+dom.addEventListener('pointerleave',()=>{mouseIn=false});
+
+/* ---------- وضع النظارة الكرتونية (شاشة مقسومة) ---------- */
+const stereo=new THREE.StereoCamera();stereo.eyeSep=.064;
+const q0=new THREE.Quaternion(),q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),qd=new THREE.Quaternion(),qo=new THREE.Quaternion(),eul=new THREE.Euler(),zee=new V3(0,0,1);
+addEventListener('deviceorientation',e=>{if(cb&&e.alpha!=null){orientOK=true;ori=e}});
+async function enterCB(){
+ try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')await DeviceOrientationEvent.requestPermission()}catch(e){}
+ try{await document.documentElement.requestFullscreen?.()}catch(e){}
+ try{await screen.orientation?.lock?.('landscape')}catch(e){}
+ saved=camera.position.clone();controls.enabled=false;cb=true;orientOK=false;yawRef=null;look={yaw:0,pitch:0};
+ camera.position.set(0,1.6,0);camera.rotation.set(0,0,0,'YXZ');document.body.classList.add('cb');resize();
+ setTimeout(()=>{if(cb&&!orientOK)setHint('حساس الحركة غير متاح هنا؛ اسحب بإصبعك للنظر حولك.')},1500)}
+function exitCB(){cb=false;document.body.classList.remove('cb');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
+ camera.rotation.order='XYZ';controls.enabled=true;if(saved)camera.position.copy(saved);resize();controls.update()}
+function cbOrient(){if(orientOK&&ori){const ang=(screen.orientation?.angle??window.orientation??0)*PI/180;
+  eul.set(ori.beta*PI/180,ori.alpha*PI/180,-ori.gamma*PI/180,'YXZ');qd.setFromEuler(eul).multiply(q1).multiply(q0.setFromAxisAngle(zee,-ang));
+  if(yawRef===null){const f=new V3(0,0,-1).applyQuaternion(qd);yawRef=Math.atan2(-f.x,-f.z)}qo.setFromAxisAngle(Y,-yawRef);camera.quaternion.copy(qo).multiply(qd)}
+ else camera.rotation.set(look.pitch,look.yaw,0,'YXZ')}
+
+/* ---------- أزرار الصفحة ---------- */
+let hintTimer=0;function setHint(t,ms){$('hintT').textContent=t;clearTimeout(hintTimer);if(ms)hintTimer=setTimeout(()=>$('hintT').textContent=baseHint,ms)}
+let baseHint='اسحب لتدوير المشهد · انقر الأزرار داخل المشهد';
+$('helpBtn').onclick=()=>{$('help').hidden=false};$('helpClose').onclick=()=>{$('help').hidden=true};
+$('cbBtn').onclick=enterCB;$('cbExit').onclick=exitCB;$('cbRe').onclick=()=>{yawRef=null;look={yaw:0,pitch:0}};
+const vrBtn=$('vrBtn');
+(async()=>{let ok=false;try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}
+ if(!ok){vrBtn.disabled=true;vrBtn.textContent='الواقع الافتراضي غير متاح هنا';baseHint='للنظارات: افتح الرابط في متصفح النظارة · أو استخدم «نظارة الجوال»'}setHint(baseHint)})();
+vrBtn.onclick=async()=>{try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  saved=camera.position.clone();controls.enabled=false;camera.position.set(0,0,0);camera.quaternion.identity();renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);
+  s.addEventListener('end',()=>{controls.enabled=true;camera.position.copy(saved);resize();controls.update()})}
+ catch(e){setHint('تعذّر بدء الواقع الافتراضي في هذا المتصفح. افتح الصفحة مباشرة في متصفح النظارة.',6000)}};
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=cb?(w/2)/h:w/h;camera.updateProjectionMatrix();
+ if(!cb&&!renderer.xr.isPresenting&&Math.abs(camera.aspect-lastAspect)>.15)fitCam()}
+addEventListener('resize',resize);
+
+/* ---------- الحلقة ---------- */
+const clock=new THREE.Clock();
+function loop(){const dt=Math.min(clock.getDelta(),.05),xr=renderer.xr.isPresenting;
+ const before=netT;netT=clamp(netT+(netTarget?1:-1)*dt/1.6,0,1);
+ if(netTarget&&!SOL[cur].noNet){const tgt=Math.round(rotY/(2*PI))*2*PI;rotY+=(tgt-rotY)*Math.min(1,dt*4)}else if(spin&&netT<.01)rotY+=dt*.35;
+ if(model)applyModel(ease(netT));
+ deco.forEach((m,i)=>{m.rotation.y+=dt*(.15+i*.03);m.rotation.x+=dt*.07});
+ if(noteT>0){noteT-=dt;if(noteT<=0){note='';info.draw()}}
+ if(cb)cbOrient();else if(!xr)controls.update();
+ const hov=new Set();
+ if(xr)for(const c of ctrls){if(c.userData.mode!=='tracked-pointer'){c.userData.hover=null;continue}
+  tmpM.identity().extractRotation(c.matrixWorld);o3.setFromMatrixPosition(c.matrixWorld);d3.set(0,0,-1).applyMatrix4(tmpM);ray.set(o3,d3);const h=pick();
+  c.userData.hover=h?h.b:null;c.userData.line.scale.z=h?h.d:3;if(h)hov.add(h.b)}
+ if(!xr&&!cb&&mouseIn){ray.setFromCamera(mouse,camera);const h=pick();if(h)hov.add(h.b);dom.style.cursor=h?'pointer':''}
+ const gaze=cb||(xr&&!ctrls.some(c=>c.userData.mode==='tracked-pointer'));ret.visible=gaze;
+ if(gaze){const cam=xr?renderer.xr.getCamera():camera;cam.getWorldPosition(o3);cam.getWorldDirection(d3);ray.set(o3,d3);const h=pick(),g=h?h.b:null;
+  if(g!==gazeT){gazeT=g;dwell=0;lock=false}else if(g&&!lock){dwell+=dt;if(dwell>1.2){press(g);lock=true;dwell=0}}
+  if(g)hov.add(g);setProg(lock||!g?0:dwell/1.2)}else gazeT=null;
+ for(const b of ui)b.set('hover',hov.has(b));
+ if(cb){const w=innerWidth/2,h=innerHeight;camera.updateMatrixWorld();stereo.update(camera);renderer.setScissorTest(true);
+  renderer.setScissor(0,0,w,h);renderer.setViewport(0,0,w,h);renderer.render(scene,stereo.cameraL);
+  renderer.setScissor(w,0,w,h);renderer.setViewport(w,0,w,h);renderer.render(scene,stereo.cameraR);
+  renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)}
+ else renderer.render(scene,camera)}
+
+function start(data){const i=Number.isInteger(data?.cur)&&SOL[data.cur]?data.cur:0;selectSolid(i,data?.dims);resize();fitCam();renderer.setAnimationLoop(loop)}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+const redrawAll=()=>{ui.forEach(b=>b.draw());panels.forEach(p=>p.draw())};
+document.fonts?.load(`800 40px Cairo`).then(redrawAll).catch(()=>{});document.fonts?.ready.then(redrawAll);
+}
+</script>
+</body>
+</html>
